@@ -78,7 +78,7 @@ GET /admin
 |---|---|---|
 | `pages.py` | `/` `/post` `/item/<id>` `/list` `/uploads/<name>` `/tools/trace` `/health` | 用户版页面；`map_context()` 是地图页的公共装配函数，admin 也用它 |
 | `api.py` | `/api/items`（GET/POST）、`/api/items/<id>`（GET/PATCH）、`/api/items/<id>/report`、`/api/stats` | 表单校验、图片入库、认领码校验 |
-| `desk.py` | `/desk/<desk_id>`、`/api/desk/<id>/receive|handover|archive` | 四个柜台的控制台：确认到货、确认领走 |
+| `desk.py` | `/desk/<desk_id>`、`/private/<name>`、`/api/desk/<id>/receive|handover|archive` | 四个柜台的控制台：确认到货、确认领走；`/private/` 放敏感分类的照片，先查物品归哪个柜台再决定给不给看 |
 | `admin.py` | `/admin` `/admin/login` `/admin/logout` `/admin/queue` `/admin/act` `/api/admin/remove/<id>` | 登录（session）、举报队列、下架、归档、清图 |
 
 ### `services/`
@@ -122,6 +122,7 @@ GET /admin
 | `test_admin.py` | 登录、四个柜台、下架、举报队列、统计 |
 | `test_lifecycle.py` | 状态机：found → at_desk → collected → archived、清图 |
 | `test_images.py` | 图片：尺寸生成、元数据清空、敏感分类不公开 |
+| `test_private_photos.py` | 敏感照片：落库、公开接口不泄露、只有本柜台/admin 能开、清图清到私有目录 |
 | `test_offline.py` | 全仓不许有外链 |
 
 ---
@@ -146,7 +147,7 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 
 ### 三张表
 
-- `items`：一条失物。`x,y` 是 0..1000 的地图坐标；`photo` 是文件名前缀（NULL = 没图或私密）；`photo_hidden` = 1 表示敏感分类，永远不公开；`code_salt/code_hash` 是 6 位认领码的加盐哈希（明文只在发帖成功那一刻返回给发帖人）。
+- `items`：一条失物。`x,y` 是 0..1000 的地图坐标；`photo` 是文件名前缀（NULL = 没图）；`photo_hidden` = 1 表示敏感分类，公开页看不到，只有本柜台和 admin 能看图；`code_salt/code_hash` 是 6 位认领码的加盐哈希（明文只在发帖成功那一刻返回给发帖人）。
 - `events`：审计流水。`kind` = posted / received / collected / archived / reported / edited / reviewed / photo purged。
 - `reports`：每条举报一行带 reason；`items.report_count` 是冗余计数，给队列和角标用。
 
@@ -161,6 +162,7 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 | GET | `/item/<id>` | `item_page` | pages.py | 公开 |
 | GET | `/list` | `list_page` | pages.py | 公开 |
 | GET | `/uploads/<name>` | `uploads` | pages.py | 公开（只公开目录） |
+| GET | `/private/<name>` | `private_file` | desk.py | 该物品所属柜台的 key，或 admin |
 | GET | `/tools/trace` | `trace_page` | pages.py | 公开 |
 | GET | `/health` | `health` | pages.py | 公开 |
 | GET | `/api/items` | `list_items` | api.py | 公开 |
@@ -224,19 +226,25 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 
 ---
 
-## 8. 我读代码时看到的问题（没改，等你决定）
+## 8. 之前的问题：哪些修了，哪些还留着
 
-1. **12 小时编辑窗口写死了**：`models/items.py` 的 `can_edit()` 用了 `timedelta(hours=12)`，
-   `config.py` 的 `EDIT_WINDOW_HOURS` 只进了 `app.config`，没人读。改配置不会生效。
-   而且 `PATCH /api/items/<id>` 前端没有任何入口——接口在，界面没做。
-2. **敏感分类的照片没有落库**：`services/images.py` 把 card/key 的图写进 `private_uploads/`，
-   但 `routes/api.py` 在 `hidden=True` 时把 `photo` 传成 `None`。结果：文件存在，数据库里
-   没有文件名，没人能查、也没人能删。前台本来要能看这张私密照——现在做不到。
-3. **清理旧照片只扫公开目录**：`purge_photos()` 用的是 `UPLOAD_DIR`，`private_uploads/`
-   的图永远不会被清。
-4. `routes/api.py` 返回的 `photo_from_exif` 在敏感分类时是错的（判断条件把 hidden 也算进去了）。
-5. `map.js` 下架请求还带着 `?key=`，session 登录后是空串，实际靠 cookie 生效。能跑，但看代码容易糊涂。
-6. 这个目录**没有 git**。改坏了没得回退，建议先 `git init` 一次。
+**这次修掉的（`fe31179` 这个提交）：**
+
+1. **编辑窗口不再写死。** `models/items.py` 的 `can_edit()` 现在读 `current_app.config["EDIT_WINDOW_HOURS"]`，
+   改 `config.py` 立刻生效。测试在 `test_api.py::test_the_edit_window_is_read_from_config`。
+2. **敏感分类的照片落库了。** `routes/api.py` 现在总是把文件名写进 `items.photo`，用 `photo_hidden=1`
+   区分能不能公开。新增 `/private/<name>` 路由：先按文件名前缀找到物品，再要求请求方是这个柜台的
+   key 或 admin，否则 403。柜台页和举报队列都能看到这张图，公开页仍然看不到。
+3. **清图现在扫两个目录。** `purge_photos(days, upload_dir, private_dir)`，`private_uploads/` 也会清。
+4. `photo_from_exif` 改成按 EXIF 时间判断，不再被 hidden 带偏。
+
+**修不回来的：** 11-24 之前发的 card / key 条目，`items.photo` 还是 NULL。文件在
+`private_uploads/` 里躺着，但数据库没记文件名，对不上是哪条。新发的才有记录。
+
+**还留着的：**
+
+- `PATCH /api/items/<id>` 前端没有入口。接口能用（带认领码、12 小时窗口），界面上没做编辑表单。
+- `map.js` 下架请求仍然带 `?key=`，session 登录后是空串，实际靠 cookie 生效。能跑，但容易看糊涂。
 
 ---
 
@@ -244,7 +252,7 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 
 ```bat
 cd "C:\Users\34389\Desktop\26 Fall Python\foundit"
-.venv\Scripts\python.exe -m pytest -q          :: 现在 53 passed
+.venv\Scripts\python.exe -m pytest -q          :: 现在 60 passed
 .venv\Scripts\python.exe app.py --lan          :: 前台跑，看日志
 ```
 

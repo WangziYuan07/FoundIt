@@ -91,6 +91,20 @@ New-NetFirewallRule -DisplayName "FoundIt 8000" -Direction Inbound -Action Allow
 先看 **[docs/SOURCE.md](docs/SOURCE.md)**：每个文件干什么、一次请求怎么走、
 改什么东西该动哪一行、以及我读代码时发现的几个坑。
 
+## 版本管理
+
+仓库已经建好（`.git`），基线提交 `fe31179`。`.gitignore` 排除了 `.venv/`、`foundit.db`、
+`uploads/`、`private_uploads/`、`logs/`、`duckdns.token`——数据、密钥、虚拟环境都不进库。
+
+```bat
+git status               :: 看改了什么
+git add -A
+git commit -m "改了什么"
+git diff HEAD~1          :: 看上一次提交的改动
+```
+
+Git 装在 `C:\Program Files\Git\cmd\git.exe`，**新开的终端**里才有 `git` 命令。
+
 ## 目录
 
 ```
