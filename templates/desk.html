@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ desk.name }} · FoundIt{% endblock %}
+
+{% block content %}
+<header class="deskhead">
+  <div class="inner">
+    {% if admin_view %}
+    <a class="back" href="{{ url_for('admin.console', key=admin_key) }}">← back to the admin map</a>
+    {% else %}
+    <a class="back" href="{{ url_for('pages.map_page') }}">← back to the map</a>
+    {% endif %}
+    <h1>{{ desk.name }}</h1>
+    <div class="sub">open {{ desk.open }} · desk key <code style="font-family:Consolas,monospace">{{ key }}</code></div>
+  </div>
+</header>
+
+<div class="deskbody">
+  <div class="sec">
+    <h2>Arriving soon <span class="pill">{{ incoming|length }}</span></h2>
+    <div id="incoming">
+      {% for it in incoming %}
+      <div class="rowitem" data-id="{{ it.id }}">
+        {% if it.thumb %}<img src="{{ it.thumb }}" alt="">{% else %}<div class="ph">◆</div>{% endif %}
+        <div class="bd">
+          <b>{{ it.title }}</b>
+          <small>{{ category_label[it.category] }} · {{ it.found_at|when }}{% if it.note %} · {{ it.note }}{% endif %}</small>
+        </div>
+        <button class="btn" data-act="receive">Received</button>
+      </div>
+      {% endfor %}
+      {% if not incoming %}<p class="empty">Nothing on its way. New reports show up here.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>On the shelf <span class="pill">{{ shelf|length }}</span></h2>
+    <div id="shelf">
+      {% for it in shelf %}
+      <div class="rowitem" data-id="{{ it.id }}">
+        {% if it.thumb %}<img src="{{ it.thumb }}" alt="">{% else %}<div class="ph">◆</div>{% endif %}
+        <div class="bd">
+          <b>{{ it.title }}</b>
+          <small>{{ category_label[it.category] }} · {{ it.found_at|when }}</small>
+        </div>
+        <button class="btn primary" data-act="handover">✓ Handed over</button>
+      </div>
+      {% endfor %}
+      {% if not shelf %}<p class="empty">Shelf is empty.</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.DESK_ID = {{ desk.id|tojson }}; window.DESK_KEY = {{ key|tojson }};</script>
+<script src="{{ url_for('static', filename='js/desk.js') }}"></script>
+{% endblock %}

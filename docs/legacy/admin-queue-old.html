@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Admin · FoundIt{% endblock %}
+
+{% block content %}
+<style>
+  .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+            padding:16px 18px 0;max-width:780px;margin:0 auto}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-size:24px;color:var(--navy);line-height:1.1}
+  .stat span{font-size:11.5px;color:var(--lgray)}
+  .stat.hot{border-color:#E7B9B9;background:#FDF2F2}
+  .stat.hot b{color:#B02A2A}
+  .sec h2 .pill{background:#E8EDF3;color:#5B6770}
+  @media (max-width:520px){.statgrid{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<header class="deskhead">
+  <div class="inner">
+    <a class="back" href="{{ url_for('pages.map_page') }}">← back to the map</a>
+    <h1>Admin</h1>
+    <div class="sub">reported pins wait here until a person looks at them</div>
+  </div>
+</header>
+
+<div class="statgrid">
+  <div class="stat"><b>{{ counts.live }}</b><span>on the map</span></div>
+  <div class="stat"><b>{{ counts.collected }}</b><span>collected</span></div>
+  <div class="stat"><b>{{ counts.archived }}</b><span>archived</span></div>
+  <div class="stat{% if counts.reported %} hot{% endif %}"><b>{{ counts.reported }}</b><span>reported</span></div>
+</div>
+
+<div class="deskbody">
+  <div class="sec">
+    <h2>Reported queue <span class="pill">{{ queue|length }}</span></h2>
+    {% for it in queue %}
+    <div class="rowitem">
+      {% if it.thumb %}<img src="{{ it.thumb }}" alt="">{% else %}<div class="ph">?</div>{% endif %}
+      <div class="bd">
+        <b>{{ it.title }}</b>
+        <small>
+          {{ category_label[it.category] }} · {{ it.desk_name }} ·
+          {{ it.report_count }} report{{ '' if it.report_count == 1 else 's' }}
+          {% if it.note %} · {{ it.note }}{% endif %}
+        </small>
+      </div>
+      <form method="post" action="{{ url_for('admin.act', key=key) }}" style="display:flex;gap:8px">
+        <input type="hidden" name="id" value="{{ it.id }}">
+        <button class="btn" name="action" value="dismiss">Keep</button>
+        <button class="btn primary" name="action" value="remove"
+                onclick="return confirm('Take this pin down? The record stays.')">Take down</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% if not queue %}
+    <p class="empty">Nothing reported. The map is clean.</p>
+    {% endif %}
+  </div>
+
+  <div class="sec">
+    <h2>Housekeeping</h2>
+    <form method="post" action="{{ url_for('admin.act', key=key) }}"
+          onsubmit="return confirm('Archive every pin older than {{ archive_days }} days?')">
+      <button class="btn" name="action" value="archive">Archive pins older than {{ archive_days }} days</button>
+    </form>
+    <p class="hintline" style="margin-top:10px">
+      Archiving keeps the row and the event log; it only removes the pin from the map.
+    </p>
+  </div>
+</div>
+{% endblock %}

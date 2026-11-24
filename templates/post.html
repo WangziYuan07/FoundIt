@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Report a found item · FoundIt{% endblock %}
+
+{% block content %}
+<header class="topbar">
+  <a class="iconbtn" href="{{ url_for('pages.map_page') }}" aria-label="Back to map">
+    <svg class="ic"><use href="#i-arrow"/></svg>
+  </a>
+  <div class="brand" style="font-size:16px">Report a found item</div>
+</header>
+
+<div class="page" id="formWrap">
+  <form id="postForm" novalidate>
+
+    <section class="card">
+      <div class="step"><span class="n">1</span><b>Take a photo</b></div>
+      <p class="hint">The time it was found is read from the photo, so you do not have to remember it.</p>
+
+      <label class="drop" id="drop" for="photo">
+        <span id="dropText">Tap to take a photo or choose one<br><span class="muted" style="font-size:11.5px">jpeg · png · webp · up to 8 MB</span></span>
+        <img id="preview" class="hidden" alt="">
+      </label>
+      <input type="file" id="photo" accept="image/*" capture="environment" class="hidden">
+
+      <label class="field" for="title">What is it?</label>
+      <input type="text" id="title" name="title" maxlength="60" placeholder="Black umbrella" required>
+
+      <label class="field">Category</label>
+      <div class="chips" style="padding:0;border:none;position:static;overflow:visible;flex-wrap:wrap" id="catChips">
+        {% for key, label in category_label.items() %}
+        <button type="button" class="chip{% if key == 'other' %} active{% endif %}" data-cat="{{ key }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="step"><span class="n">2</span><b>Tap the spot</b></div>
+      <p class="hint">Zoom in and tap exactly where you picked it up.</p>
+
+      <div class="minimap" id="miniWrap">{{ svg|safe }}</div>
+      <div class="hintline" style="text-align:center">Position: <span id="picked" class="picked">not set yet</span></div>
+
+      <label class="field" for="note">Anything else? (optional)</label>
+      <textarea id="note" maxlength="140" placeholder="Third floor, by the printer."></textarea>
+    </section>
+
+    <section class="card">
+      <div class="step"><span class="n">3</span><b>Choose the desk</b></div>
+      <p class="hint">Where will you hand it in? The pin tells everyone.</p>
+      <div class="deskgrid" id="deskGrid">
+        {% for d in DESKS %}
+        <button type="button" class="deskopt{% if loop.first %} active{% endif %}" data-desk="{{ d.id }}">
+          <b>{{ d.name }}</b>
+          <span>open {{ d.open }}</span>
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+
+    <button class="btn primary" id="submitBtn" type="submit" style="width:100%;padding:15px;font-size:15px">
+      Post this pin
+    </button>
+    <p class="hintline" style="text-align:center">No account needed. You will get a code to edit it later.</p>
+  </form>
+</div>
+
+<div class="page hidden" id="doneWrap">
+  <div class="card done">
+    <div class="tick">✓</div>
+    <h2 style="font-size:19px">It is on the map</h2>
+    <p class="hint" style="margin-top:6px">Keep this code — it is the only way to edit your post for the next 12 hours.</p>
+    <div class="code" id="codeBox">------</div>
+    <p class="hintline">Hand the item to the desk, and they will mark it as received.</p>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <a class="btn grow" id="itemLink" href="#">Open item page</a>
+      <a class="btn primary grow" href="{{ url_for('pages.map_page') }}">Back to map</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/post.js') }}"></script>
+{% endblock %}

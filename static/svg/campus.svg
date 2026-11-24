@@ -1,0 +1,110 @@
+<svg id="campus" class="campus" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Campus map">
+  <title>Campus map</title>
+
+  <!-- ground -->
+  <rect x="0" y="0" width="1000" height="1000" fill="#F8FAFC"/>
+
+  <!-- roads -->
+  <g id="roads" fill="#E9EDF2">
+    <rect x="40" y="228" width="920" height="20" rx="3"/>
+    <rect x="40" y="436" width="920" height="26" rx="3"/>
+    <rect x="40" y="614" width="920" height="22" rx="3"/>
+    <rect x="330" y="70" width="26" height="870" rx="3"/>
+    <rect x="664" y="70" width="26" height="870" rx="3"/>
+    <rect x="40" y="26" width="920" height="16" rx="3"/>
+  </g>
+
+  <!-- water and green -->
+  <ellipse cx="150" cy="878" rx="104" ry="54" fill="#D6EAF5"/>
+  <text x="150" y="884" class="lbl-water">Lake</text>
+  <path d="M372,700 L650,694 L656,858 L374,865 Z" fill="#E7F2E4" stroke="#C9DFC4" stroke-width="1.5"/>
+  <text x="512" y="784" class="lbl-park">Sports field</text>
+
+  <!-- buildings -->
+  <g id="buildings">
+    <path id="b-academic" class="bld" data-name="Academic Hall" data-id="academic"
+          d="M62,110 L316,104 L322,214 L66,221 Z"/>
+    <text x="192" y="150" class="lbl">Academic Hall</text>
+
+    <path id="b-e13" class="bld" data-name="E13" data-desk="e13"
+          d="M368,110 L650,104 L656,214 L372,221 Z"/>
+
+    <path id="b-phd" class="bld" data-name="PhD Residence" data-desk="phd"
+          d="M702,110 L938,104 L944,214 L706,221 Z"/>
+
+    <path id="b-library" class="bld" data-name="Library" data-id="library"
+          d="M64,255 L316,248 L322,420 L68,427 Z"/>
+    <text x="192" y="292" class="lbl">Library</text>
+    <text x="192" y="312" class="lbl-sub">2nd floor reading room</text>
+
+    <path id="b-lab" class="bld" data-name="Lab" data-id="lab"
+          d="M370,255 L650,248 L656,420 L374,427 Z"/>
+    <text x="512" y="292" class="lbl">Lab</text>
+    <text x="512" y="312" class="lbl-sub">teaching labs 1-6</text>
+
+    <path id="b-cis" class="bld" data-name="CIS" data-id="cis"
+          d="M706,255 L938,248 L944,420 L710,427 Z"/>
+    <text x="824" y="288" class="lbl">Center of</text>
+    <text x="824" y="307" class="lbl">Interdisciplinary</text>
+    <text x="824" y="326" class="lbl">Studies</text>
+
+    <path id="b-canteen" class="bld" data-name="Canteen" data-id="canteen"
+          d="M64,470 L300,464 L305,600 L68,607 Z"/>
+    <text x="184" y="504" class="lbl">Canteen</text>
+    <text x="184" y="524" class="lbl-sub">1F / 2F</text>
+
+    <path id="b-h3" class="bld" data-name="H3" data-desk="h3"
+          d="M64,640 L300,634 L305,790 L68,797 Z"/>
+
+    <path id="b-gym" class="bld" data-name="Gym" data-id="gym"
+          d="M370,470 L650,464 L656,640 L374,647 Z"/>
+    <text x="512" y="506" class="lbl">Gym</text>
+    <text x="512" y="526" class="lbl-sub">courts, pool</text>
+
+    <path id="b-cafe" class="bld" data-name="Cafe" data-id="cafe"
+          d="M706,470 L836,465 L841,552 L710,558 Z"/>
+    <text x="773" y="504" class="lbl">Cafe</text>
+
+    <path id="b-h4" class="bld" data-name="H4" data-desk="h4"
+          d="M706,600 L884,595 L889,762 L710,769 Z"/>
+  </g>
+
+  <!-- greenery -->
+  <g fill="#DCEBD8" opacity="0.9">
+    <circle cx="352" cy="196" r="13"/><circle cx="676" cy="188" r="11"/>
+    <circle cx="352" cy="392" r="12"/><circle cx="676" cy="396" r="13"/>
+    <circle cx="352" cy="518" r="11"/><circle cx="676" cy="524" r="12"/>
+    <circle cx="330" cy="666" r="12"/><circle cx="676" cy="668" r="11"/>
+    <circle cx="904" cy="460" r="12"/><circle cx="330" cy="268" r="10"/>
+  </g>
+
+  <!-- the four staffed desks -->
+  <g id="desktags">
+    <g class="desk" data-desk="e13" tabindex="0" role="button" aria-label="E13 front desk">
+      <rect x="452" y="182" width="120" height="32" rx="16"/>
+      <text x="512" y="203">E13 · front desk</text>
+    </g>
+    <g class="desk" data-desk="phd" tabindex="0" role="button" aria-label="PhD residence desk">
+      <rect x="748" y="182" width="146" height="32" rx="16"/>
+      <text x="821" y="203">PhD · residence desk</text>
+    </g>
+    <g class="desk" data-desk="h3" tabindex="0" role="button" aria-label="H3 reception">
+      <rect x="120" y="758" width="128" height="32" rx="16"/>
+      <text x="184" y="779">H3 · reception</text>
+    </g>
+    <g class="desk" data-desk="h4" tabindex="0" role="button" aria-label="H4 reception">
+      <rect x="732" y="730" width="128" height="32" rx="16"/>
+      <text x="796" y="751">H4 · reception</text>
+    </g>
+  </g>
+
+  <!-- item pins are injected here by map.js -->
+  <g id="pins"></g>
+
+  <!-- compass -->
+  <g id="compass" opacity="0.5">
+    <circle cx="944" cy="944" r="26" fill="none" stroke="#9AA7B4" stroke-width="1.5"/>
+    <path d="M944,922 L951,948 L944,942 L937,948 Z" fill="#9AA7B4"/>
+    <text x="944" y="962" class="lbl-n">N</text>
+  </g>
+</svg>

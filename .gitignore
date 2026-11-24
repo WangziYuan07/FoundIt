@@ -1,0 +1,21 @@
+# 运行环境
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 运行时产物
+logs/
+*.log
+stop.flag
+.dns_last_ip
+
+# 数据（不是源码）
+foundit.db
+foundit.db-wal
+foundit.db-shm
+uploads/
+private_uploads/
+
+# 密钥
+duckdns.token

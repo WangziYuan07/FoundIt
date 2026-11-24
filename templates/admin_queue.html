@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Report queue · FoundIt admin{% endblock %}
+
+{% block content %}
+<style>
+  .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+            padding:16px 18px 0;max-width:780px;margin:0 auto}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-size:24px;color:var(--navy);line-height:1.1}
+  .stat span{font-size:11.5px;color:var(--lgray)}
+  .stat.hot{border-color:#E7B9B9;background:#FDF2F2}
+  .stat.hot b{color:#B02A2A}
+  .sec h2 .pill{background:#E8EDF3;color:#5B6770}
+  @media (max-width:520px){.statgrid{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<nav class="admintoolbar">
+  <span class="abadge">ADMIN</span>
+  <span class="alabel">desk view</span>
+  {% for d in DESKS %}
+  <a class="alink" href="{{ url_for('desk.console', desk_id=d.id, key=key) }}">{{ d.short }}</a>
+  {% endfor %}
+  <span class="asep"></span>
+  <a class="alink warn" href="{{ url_for('admin.queue', key=key) }}">Report queue · {{ counts.reported }}</a>
+  <a class="alink" href="{{ url_for('admin.console', key=key) }}">Map</a>
+  <span class="agrow"></span>
+  <a class="alink" href="{{ url_for('admin.logout') }}">Sign out</a>
+</nav>
+
+<header class="deskhead">
+  <div class="inner">
+    <a class="back" href="{{ url_for('admin.console', key=key) }}">← back to the admin map</a>
+    <h1>Report queue</h1>
+    <div class="sub">a pin leaves this queue in exactly two ways: taken down, or kept</div>
+  </div>
+</header>
+
+<div class="statgrid">
+  <div class="stat"><b>{{ counts.live }}</b><span>on the map</span></div>
+  <div class="stat"><b>{{ counts.collected }}</b><span>collected</span></div>
+  <div class="stat"><b>{{ counts.archived }}</b><span>archived</span></div>
+  <div class="stat{% if counts.reported %} hot{% endif %}"><b>{{ counts.reported }}</b><span>reported</span></div>
+</div>
+
+<div class="deskbody">
+  <div class="sec">
+    <h2>Waiting for a decision <span class="pill">{{ queue|length }}</span></h2>
+    {% for it in queue %}
+    <div class="rowitem">
+      {% if it.thumb %}<img src="{{ it.thumb }}" alt="">{% else %}<div class="ph">?</div>{% endif %}
+      <div class="bd">
+        <b>{{ it.title }}</b>
+        <small>
+          {{ category_label[it.category] }} · {{ it.desk_name }} ·
+          {{ it.report_count }} report{{ '' if it.report_count == 1 else 's' }}
+          {% if it.note %} · {{ it.note }}{% endif %}
+        </small>
+      </div>
+      <form method="post" action="{{ url_for('admin.act', key=key) }}" style="display:flex;gap:8px">
+        <input type="hidden" name="id" value="{{ it.id }}">
+        <button class="btn" name="action" value="dismiss">Keep</button>
+        <button class="btn danger" name="action" value="remove"
+                onclick="return confirm('Take this pin down? The record stays.')">Take down</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% if not queue %}
+    <p class="empty">Nothing reported. The map is clean.</p>
+    {% endif %}
+  </div>
+
+  <div class="sec">
+    <h2>Housekeeping</h2>
+
+    <form method="post" action="{{ url_for('admin.act', key=key) }}" style="margin-bottom:14px"
+          onsubmit="return confirm('Archive anything older than {{ archive_days }} days? That includes items already collected.')">
+      <button class="btn" name="action" value="archive">Archive anything older than {{ archive_days }} days</button>
+      <p class="hintline" style="margin-top:8px">
+        Covers both cases: never collected, and collected {{ archive_days }} days ago.
+        The row and the event log stay; only the pin leaves the map.
+      </p>
+    </form>
+
+    <form method="post" action="{{ url_for('admin.act', key=key) }}"
+          onsubmit="return confirm('Delete the photos of items archived more than {{ archive_days }} days ago?')">
+      <button class="btn danger" name="action" value="purge">Delete old photos</button>
+      <p class="hintline" style="margin-top:8px">
+        Only for items archived more than {{ archive_days }} days ago. The photo files go,
+        the item and its text stay. This is what stops the disk from filling up.
+      </p>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}FoundIt · campus lost and found{% endblock %}
+
+{% block content %}
+
+{% if admin %}
+<nav class="admintoolbar">
+  <span class="abadge">ADMIN</span>
+  <span class="alabel">desk view</span>
+  {% for d in DESKS %}
+  <a class="alink" href="{{ url_for('desk.console', desk_id=d.id, key=key) }}">{{ d.short }}</a>
+  {% endfor %}
+  <span class="asep"></span>
+  <a class="alink{% if counts.reported %} warn{% endif %}" href="{{ url_for('admin.queue', key=key) }}">
+    Report queue{% if counts.reported %} · {{ counts.reported }}{% endif %}
+  </a>
+  <a class="alink" href="{{ url_for('admin.console', key=key) }}">Map</a>
+  <span class="agrow"></span>
+  <span class="astat">{{ counts.live }} live · {{ counts.collected }} collected · {{ counts.archived }} archived</span>
+  <a class="alink" href="{{ url_for('admin.logout') }}">Sign out</a>
+</nav>
+{% endif %}
+
+<header class="topbar">
+  <div class="brand">Found<span>It</span></div>
+  <a class="iconbtn" href="{{ url_for('pages.list_page') }}" title="List view" aria-label="List view">
+    <svg class="ic"><use href="#i-list"/></svg>
+  </a>
+  <div class="stats"><b id="count">{{ count }}</b> waiting · 4 desks</div>
+</header>
+
+<nav class="chips" id="chips">
+  <button class="chip active" data-cat="all">All</button>
+  {% for key_, label in category_label.items() %}
+  <button class="chip" data-cat="{{ key_ }}">{{ label }}</button>
+  {% endfor %}
+  <button class="chip" id="clearDesk" style="display:none" data-desk="all">Clear desk filter ×</button>
+</nav>
+
+<main class="layout">
+  <div class="mapwrap">
+    {{ svg|safe }}
+    <div class="mapctl">
+      <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+      <button id="zout" title="Zoom out" aria-label="Zoom out">−</button>
+      <button id="zreset" title="Whole campus" aria-label="Whole campus">⌂</button>
+    </div>
+    <div class="legend">
+      <span><i class="dot-pin"></i>item</span>
+      <span><i class="dot-desk"></i>desk</span>
+    </div>
+  </div>
+
+  <aside class="side">
+    <a class="btn primary sidepost" href="{{ url_for('pages.post_page') }}">
+      <svg class="ic"><use href="#i-plus"/></svg> Report a found item
+    </a>
+    <div class="sidehead">Waiting now</div>
+    {% for p in pins[:9] %}
+    <a class="rowitem" href="{{ url_for('pages.item_page', item_id=p.id) }}">
+      {% if p.thumb %}<img src="{{ p.thumb }}" alt="">{% else %}<div class="ph">?</div>{% endif %}
+      <div class="bd">
+        <b>{{ p.title }}</b>
+        <small>{{ p.desk_name }} · {{ p.found_at[11:16] }}</small>
+      </div>
+    </a>
+    {% endfor %}
+    <a class="btn seeall" href="{{ url_for('pages.list_page') }}">See all {{ count }}</a>
+  </aside>
+</main>
+
+<a class="fab" href="{{ url_for('pages.post_page') }}">
+  <span class="plus">+</span> Report a found item
+</a>
+
+<aside class="sheet" id="sheet" aria-live="polite">
+  <div class="grab"></div>
+  <div id="sheetBody"></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ADMIN = {{ 'true' if admin else 'false' }};
+  window.ADMIN_KEY = {{ (key or '')|tojson }};
+</script>
+<script type="application/json" id="pins-data">{{ pins|tojson }}</script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endblock %}

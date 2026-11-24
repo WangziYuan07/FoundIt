@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}List · FoundIt{% endblock %}
+
+{% block content %}
+<header class="topbar">
+  <a class="iconbtn" href="{{ url_for('pages.map_page') }}" aria-label="Back to map">
+    <svg class="ic"><use href="#i-arrow"/></svg>
+  </a>
+  <div class="brand" style="font-size:16px">List view</div>
+  <div class="stats"><b>{{ count }}</b> waiting</div>
+</header>
+
+<div class="page">
+  <form class="card" method="get" action="{{ url_for('pages.list_page') }}" style="display:flex;gap:10px;align-items:center">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search title or note" style="flex:1">
+    <select name="cat" style="padding:11px 12px;border:1px solid #DDE4EB;border-radius:11px;font:inherit;background:#fff">
+      <option value="all"{% if category=='all' %} selected{% endif %}>All</option>
+      {% for key, label in category_label.items() %}
+      <option value="{{ key }}"{% if category==key %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn primary" type="submit">Go</button>
+  </form>
+
+  {% if pins %}
+  <div class="grid">
+    {% for p in pins %}
+    <a class="tile" href="{{ url_for('pages.item_page', item_id=p.id) }}">
+      {% if p.thumb %}
+      <img class="im" src="{{ p.thumb }}" alt="">
+      {% else %}
+      <div class="ph">photo kept private</div>
+      {% endif %}
+      <div class="bd">
+        <b>{{ p.title }}</b>
+        <small>{{ p.desk_name }}</small>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card"><p class="hint" style="margin:0">Nothing waiting here right now.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

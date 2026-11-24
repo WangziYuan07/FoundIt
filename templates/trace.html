@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Trace the map · FoundIt{% endblock %}
+
+{% block content %}
+<header class="topbar">
+  <a class="iconbtn" href="{{ url_for('pages.map_page') }}" aria-label="Back to map">
+    <svg class="ic"><use href="#i-arrow"/></svg>
+  </a>
+  <div class="brand" style="font-size:16px">Trace helper</div>
+</header>
+
+<div class="page" style="max-width:none">
+  <div class="tracebar">
+    <span class="muted" style="font-size:12px">Click to drop points, in order around a building.</span>
+    <code id="lastPoint">-, -</code>
+    <code id="pathOut" style="min-width:220px">M…</code>
+    <button class="btn" id="copyPath">Copy path</button>
+    <button class="btn ghost" id="clearPts">Clear</button>
+    <span class="muted" style="font-size:12px" id="countPts">0 points</span>
+  </div>
+  <div class="mapwrap" style="height:calc(100vh - 320px)">{{ svg|safe }}</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('campus');
+  var pinsG = document.getElementById('pins');
+  var pts = [];
+
+  function toMap(cx, cy) {
+    var p = svg.createSVGPoint(); p.x = cx; p.y = cy;
+    var q = p.matrixTransform(svg.getScreenCTM().inverse());
+    return { x: Math.round(q.x), y: Math.round(q.y) };
+  }
+
+  function draw() {
+    pinsG.textContent = '';
+    pts.forEach(function (p, i) {
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 9);
+      c.setAttribute('class', 'drop-here');
+      pinsG.appendChild(c);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', p.x + 13); t.setAttribute('y', p.y + 4);
+      t.setAttribute('font-size', 12); t.setAttribute('fill', '#8A4B00');
+      t.textContent = (i + 1);
+      pinsG.appendChild(t);
+    });
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ',' + p.y; }).join(' ');
+    if (pts.length > 2) d += ' Z';
+    document.getElementById('pathOut').textContent = d || 'M…';
+    document.getElementById('countPts').textContent = pts.length + ' points';
+  }
+
+  svg.addEventListener('click', function (e) {
+    if (e.target.closest('.desk')) return;
+    var p = toMap(e.clientX, e.clientY);
+    pts.push(p);
+    document.getElementById('lastPoint').textContent = p.x + ', ' + p.y;
+    draw();
+  });
+
+  document.getElementById('copyPath').addEventListener('click', function () {
+    var txt = document.getElementById('pathOut').textContent;
+    navigator.clipboard.writeText(txt).then(function () { this.textContent = 'Copied'; }.bind(this));
+  });
+
+  document.getElementById('clearPts').addEventListener('click', function () {
+    pts = []; draw();
+    document.getElementById('lastPoint').textContent = '-, -';
+  });
+})();
+</script>
+{% endblock %}
