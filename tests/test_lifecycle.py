@@ -84,7 +84,7 @@ def test_unknown_desk_is_rejected(client, photo_bytes):
     assert res.status_code == 400
 
 
-def test_sensitive_item_hides_its_photo(client, photo_bytes):
+def test_hidden_item_keeps_its_photo_private(client, photo_bytes):
     _post(client, photo_bytes, category="card", title="Student card")
     pin = client.get("/api/items").get_json()["items"][0]
     assert pin["photo"] is None and pin["thumb"] is None

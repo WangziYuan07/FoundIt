@@ -35,7 +35,7 @@ def test_uploaded_photo_really_had_exif(photo_bytes):
         assert read_taken_at(img) is not None
 
 
-def test_sensitive_categories_never_go_public(photo_bytes, tmp_path):
+def test_hidden_categories_never_go_public(photo_bytes, tmp_path):
     result = store(photo_bytes, "card", tmp_path / "pub", tmp_path / "priv")
     assert result["hidden"] is True
     pub = tmp_path / "pub"
