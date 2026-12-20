@@ -50,33 +50,69 @@ def post_page():
 
 @bp.get("/item/<int:item_id>")
 def item_page(item_id):
+    from flask import make_response
+
     row = items.get(item_id)
     if row is None:
         abort(404)
-    return render_template(
+
+    # A planned drop-off desk does not mean the item is ready for pickup.
+    state = row["state"]
+    desk = None
+    if row["kind"] == "found" and state == "at_desk":
+        desk = DESK_BY_ID.get(row["desk"])
+
+    page = render_template(
         "item.html",
         it=items.to_dict(row),
-        desk=DESK_BY_ID.get(row["desk"]),
+        desk=desk,
         category_label=CATEGORY_LABEL,
-        live=row["state"] in items.LIVE,
-        state=row["state"],
+        live=state in items.LIVE,
+        state=state,
     )
+    # Recheck the status on subsequent requests, even for a previously seen item.
+    response = make_response(page)
+    response.cache_control.no_cache = True
+    return response
 
 
 @bp.get("/list")
 def list_page():
-    category = request.args.get("cat", "all")
-    desk = request.args.get("desk", "all")
-    q = request.args.get("q", "").strip() or None
-    rows = items.list_live(category=category, desk=desk, q=q)
+    category = request.args.get("cat", "all").strip().lower()
+    desk = request.args.get("desk", "all").strip().lower()
+    q = request.args.get("q", "").strip()
+
+    # Old links can refer to categories or desks that no longer exist.
+    if category not in CATEGORY_LABEL:
+        category = "all"
+    if desk not in DESK_BY_ID:
+        desk = "all"
+
+    rows = items.list_live(category=category, desk=desk, q=q or None)
+    pins = [items.to_dict(row) for row in rows]
+
+    if q:
+        keyword = q.casefold()
+
+        def match_rank(pin):
+            title = pin["title"].strip().casefold()
+            if title == keyword:
+                return 0
+            if keyword in title:
+                return 1
+            return 2  # The keyword matched the note only.
+
+        # Stable sort keeps the original newest-first order within each group.
+        pins.sort(key=match_rank)
+
     return render_template(
         "list.html",
-        pins=[items.to_dict(r) for r in rows],
+        pins=pins,
         category=category,
         desk=desk,
-        q=q or "",
+        q=q,
         category_label=CATEGORY_LABEL,
-        count=len(rows),
+        count=len(pins),
     )
 
 

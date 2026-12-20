@@ -127,7 +127,7 @@ GET /admin
 | `test_private_photos.py` | 敏感照片：落库、公开接口不泄露、只有本柜台/admin 能开、清图清到私有目录 |
 | `test_lost.py` | 失主寻物 pin：无照片/无柜台、不进柜台页、可下架、归档、旧库自动加 kind 列 |
 | `test_offline.py` | 全仓不许有外链 |
-| `test_browse.py` | 列表筛选、从详情返回原结果、不同状态的领取说明、空结果提示 |
+| `test_browse.py` | 列表参数规范化与无效值回退、搜索排序、从详情返回原结果、不同状态的领取说明、空结果提示、详情缓存头 |
 | `report.test.cjs` | Node 检查：举报按钮防重复提交、超时/失败后重试（`node tests/report.test.cjs`） |
 
 ---
@@ -259,7 +259,7 @@ lost  ────────────────────────�
 
 ```bat
 cd foundit
-.venv\Scripts\python.exe -m pytest -q          :: 现在 78 passed
+.venv\Scripts\python.exe -m pytest -q          :: 现在 83 passed
 node tests/report.test.cjs                     :: 举报按钮交互检查
 .venv\Scripts\python.exe app.py --lan          :: 前台跑，看日志
 ```

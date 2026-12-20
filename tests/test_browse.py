@@ -46,3 +46,58 @@ def test_empty_messages(client, monkeypatch):
     assert b"No active posts yet" in client.get("/list").data
     filtered = client.get("/list?q=watch").data
     assert b"No matching items" in filtered and b"Clear all" in filtered
+
+
+def test_list_filters_are_normalized(client, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(pages.items, "list_live",
+                        lambda **kw: seen.update(kw) or [])
+    client.get("/list", query_string={"cat": " BAG ", "desk": " H3 "})
+    assert seen == {"category": "bag", "desk": "h3", "q": None}
+
+
+def test_unknown_list_filters_fall_back_to_all(client, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(pages.items, "list_live",
+                        lambda **kw: seen.update(kw) or [])
+    response = client.get("/list?cat=nonsense&desk=nowhere")
+    assert response.status_code == 200
+    assert seen == {"category": "all", "desk": "all", "q": None}
+
+
+def test_keyword_results_put_title_matches_first(client, monkeypatch):
+    rows = [
+        dict(record("found"), id=31, title="Blue bottle", note="holds water"),
+        dict(record("found"), id=32, title="Water bottle", note=""),
+        dict(record("found"), id=33, title="Water", note=""),
+    ]
+    monkeypatch.setattr(pages.items, "list_live", lambda **kw: rows)
+    monkeypatch.setattr(pages.items, "to_dict", lambda row: row)
+    page = client.get("/list?q=WATER").get_data(as_text=True)
+    positions = [page.index(f'id="item-{item_id}"') for item_id in (33, 32, 31)]
+    assert positions == sorted(positions)
+
+
+def test_only_at_desk_items_receive_desk_details(client, monkeypatch):
+    item = record("found")
+    captured = {}
+    monkeypatch.setattr(pages.items, "get", lambda key: item)
+    monkeypatch.setattr(pages.items, "to_dict", lambda row: row)
+    monkeypatch.setattr(pages, "render_template",
+                        lambda template, **ctx: captured.update(ctx) or "ok")
+
+    client.get("/item/17")
+    assert captured["desk"] is None
+
+    item["state"] = "at_desk"
+    client.get("/item/17")
+    assert captured["desk"] == pages.DESK_BY_ID["e13"]
+
+
+def test_item_page_asks_browsers_to_revalidate(client, monkeypatch):
+    item = record("found")
+    monkeypatch.setattr(pages.items, "get", lambda key: item)
+    monkeypatch.setattr(pages.items, "to_dict", lambda row: row)
+    response = client.get("/item/17")
+    assert response.status_code == 200
+    assert "no-cache" in response.headers.get("Cache-Control", "").lower()
