@@ -125,7 +125,7 @@ routes/desk.py            四个柜台
 templates/                map / post / item / list / desk / admin_login / admin_queue / trace
 static/svg/campus.svg     底图，学校云谷校区地图 PDF 转出的矢量图，viewBox 0 0 1000 1000
 static/js/map.js          点击换算、拖动、缩放、pin 渲染、Take down
-tests/                    70 个用例
+tests/                    71 个用例
 ```
 
 ## 三条规则
@@ -134,7 +134,7 @@ tests/                    70 个用例
 2. **证件、钥匙不公开照片**：放大 `private_uploads/`，公开接口里 `photo` 字段就是 `null`。
 3. **照片里的元数据全部清掉**，对外只留你亲手打的点。
 
-`pytest -q` → 70 passed。
+`pytest -q` → 71 passed。
 
 ## 还没做的
 

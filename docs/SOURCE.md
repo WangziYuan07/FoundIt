@@ -256,7 +256,7 @@ lost  ────────────────────────�
 
 ```bat
 cd "C:\Users\34389\Desktop\26 Fall Python\foundit"
-.venv\Scripts\python.exe -m pytest -q          :: 现在 70 passed
+.venv\Scripts\python.exe -m pytest -q          :: 现在 71 passed
 .venv\Scripts\python.exe app.py --lan          :: 前台跑，看日志
 ```
 
