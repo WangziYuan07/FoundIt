@@ -1,87 +1,55 @@
 {% extends "base.html" %}
 {% block title %}{{ it.title }} · FoundIt{% endblock %}
-
 {% block content %}
+{% set from_list = request.args.get('source') == 'list' %}
 <header class="topbar">
-  <a class="iconbtn" href="{{ url_for('pages.map_page') }}" aria-label="Back to map">
+  {% if from_list %}
+  <a class="iconbtn" aria-label="Back to results"
+     href="{{ url_for('pages.list_page', q=request.args.get('q',''), cat=request.args.get('cat','all'), desk=request.args.get('desk','all'), _anchor='item-' ~ it.id) }}">
+  {% else %}
+  <a class="iconbtn" aria-label="Back to map" href="{{ url_for('pages.map_page') }}">
+  {% endif %}
     <svg class="ic"><use href="#i-arrow"/></svg>
   </a>
-  <div class="brand" style="font-size:16px">Item</div>
+  <div class="brand" style="font-size:16px">{{ 'Item details' if not from_list else 'Item details · List' }}</div>
 </header>
-
-<div class="page">
-  <div class="card" style="padding:0;overflow:hidden">
+<main class="page browse">
+  <article class="card detail">
     {% if it.photo %}
-    <img src="{{ it.photo }}" alt="" style="width:100%;max-height:320px;object-fit:cover;display:block">
+    <img src="{{ it.photo }}" alt="{{ it.title }}">
     {% else %}
-    <div style="height:180px;background:#F4F7FA;display:grid;place-items:center;color:#8A959E;font-size:12.5px;text-align:center">
-      {% if it.photo_hidden %}
-      This category is never photographed in public.<br>The photo is kept private.
-      {% else %}
-      No photo was added for this item.
-      {% endif %}
-    </div>
+    <div class="placeholder">{{ 'Photo kept private for this category.' if it.photo_hidden else 'No photo was added.' }}</div>
     {% endif %}
-    <div style="padding:18px">
-      <h1 style="font-size:21px;color:var(--navy)">{{ it.title }}</h1>
-      <div class="meta" style="font-size:12.5px;color:#8A959E;margin-top:4px">
-        {{ category_label[it.category] }} · {{ 'lost' if it.kind == 'lost' else 'found' }} {{ it.found_at|when }}
+    <div class="description">
+      <span class="status {{ state }}">{{ {'lost':'Lost', 'found':'Awaiting drop-off', 'at_desk':'Ready for pickup', 'collected':('Resolved' if it.kind == 'lost' else 'Collected'), 'archived':'Archived'}.get(state, 'Unavailable') }}</span>
+      <h1>{{ it.title }}</h1>
+      <div class="muted">{{ category_label[it.category] }} · {{ 'Lost' if it.kind == 'lost' else 'Found' }} {{ it.found_at|when }}</div>
+      {% if state == 'at_desk' %}
+      <div class="deskbox">
+        <div class="k">Collect at</div>
+        <div class="v">{{ it.desk_name }}</div>
+        {% if desk and desk.open %}Desk hours · {{ desk.open }}{% endif %}
       </div>
-
-      {% if it.kind != 'lost' %}
-      <div class="deskbox" style="margin-top:14px">
-        <div class="k">Waiting at</div>
-        <div class="v">{{ it.desk_name }}{% if desk and desk.open %} · open {{ desk.open }}{% endif %}</div>
-      </div>
-      {% endif %}
-
-      {% if it.note %}
-      <p style="font-size:13.5px;color:#5B6770;margin-top:14px">{{ it.note }}</p>
-      {% endif %}
-
-      {% if it.kind != 'lost' %}
-      <p style="font-size:12.5px;color:#8A959E;margin-top:16px">
-        Collect it in person with your student card. The desk checks it, not us.
-      </p>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>State</h2>
-    <p class="hint" style="margin-bottom:0">
-      {% if state == 'lost' %}
-        Reported by its owner. The item is still missing.
+      <p>Bring your student card to collect this item in person.</p>
       {% elif state == 'found' %}
-        Reported by the finder. Not yet handed to the desk.
-      {% elif state == 'at_desk' %}
-        On the shelf at {{ it.desk_name }}. Waiting for its owner.
+      <p>The finder has not handed this item to {{ it.desk_name }} yet. Check back before visiting.</p>
+      {% elif state == 'lost' %}
+      <p>The owner is still looking for this item.</p>
+      <a class="btn" href="{{ url_for('pages.post_page', kind='found') }}">I found this item</a>
       {% elif state == 'collected' %}
-        {% if it.kind == 'lost' %}Resolved. The pin is gone from the map.{% else %}Collected. The pin is gone from the map.{% endif %}
+      <p>{{ 'This lost report has been resolved.' if it.kind == 'lost' else 'This item has already been picked up.' }}</p>
       {% else %}
-        Archived after 30 days. Kept as a record only.
+      <p>This post is no longer active.</p>
       {% endif %}
-    </p>
-  </div>
-
-  <button class="btn" id="reportBtn" style="width:100%">Report this post</button>
-</div>
+      {% if it.note %}<h2>Notes</h2><div class="note">{{ it.note }}</div>{% endif %}
+    </div>
+  </article>
+  {% if live %}
+  <button class="btn" id="reportBtn" data-url="{{ url_for('api.report_item', item_id=it.id) }}">Report this post</button>
+  <p id="reportFeedback" role="status"></p>
+  {% endif %}
+</main>
 {% endblock %}
-
 {% block scripts %}
-<script>
-  document.getElementById('reportBtn').addEventListener('click', function () {
-    var btn = this;
-    fetch('/api/items/{{ it.id }}/report', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason: 'reported from item page' })
-    }).then(function (r) { return r.json(); }).then(function (res) {
-      if (res && res.ok) {
-        btn.textContent = 'Reported — two staff will look at it';
-        btn.disabled = true;
-      }
-    });
-  });
-</script>
+<script src="{{ url_for('static', filename='js/item-report.js') }}"></script>
 {% endblock %}

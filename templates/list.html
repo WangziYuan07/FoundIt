@@ -1,47 +1,70 @@
 {% extends "base.html" %}
 {% block title %}List · FoundIt{% endblock %}
-
 {% block content %}
+{% set filtered = q or category != 'all' or desk != 'all' %}
 <header class="topbar">
   <a class="iconbtn" href="{{ url_for('pages.map_page') }}" aria-label="Back to map">
     <svg class="ic"><use href="#i-arrow"/></svg>
   </a>
-  <div class="brand" style="font-size:16px">List view</div>
-  <div class="stats"><b>{{ count }}</b> on the map</div>
+  <h1 class="brand" style="font-size:16px">List view</h1>
+  <span class="stats"><b>{{ count }}</b> {{ 'result' if count == 1 else 'results' }}</span>
 </header>
-
-<div class="page">
-  <form class="card" method="get" action="{{ url_for('pages.list_page') }}" style="display:flex;gap:10px;align-items:center">
-    <input type="search" name="q" value="{{ q }}" placeholder="Search title or note" style="flex:1">
-    <select name="cat" style="padding:11px 12px;border:1px solid #DDE4EB;border-radius:11px;font:inherit;background:#fff">
-      <option value="all"{% if category=='all' %} selected{% endif %}>All</option>
-      {% for key, label in category_label.items() %}
-      <option value="{{ key }}"{% if category==key %} selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <button class="btn primary" type="submit">Go</button>
+<main class="page browse">
+  <form class="card filters" role="search" method="get" action="{{ url_for('pages.list_page') }}">
+    <label class="query">Keyword
+      <input type="search" name="q" value="{{ q }}" placeholder="Search title or note">
+    </label>
+    <label>Category
+      <select name="cat">
+        <option value="all">All categories</option>
+        {% for key, label in category_label.items() %}
+        <option value="{{ key }}"{% if category == key %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Desk
+      <select name="desk">
+        <option value="all">All desks</option>
+        {% for d in DESKS %}
+        <option value="{{ d.id }}"{% if desk == d.id %} selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn primary" type="submit">Search</button>
   </form>
-
+  {% if filtered %}
+  <div class="filter-info">
+    <span>{% if desk != 'all' %}Lost reports have no assigned desk.{% else %}Filters applied{% endif %}</span>
+    <a href="{{ url_for('pages.list_page') }}">Clear all</a>
+  </div>
+  {% endif %}
   {% if pins %}
   <div class="grid">
     {% for p in pins %}
-    <a class="tile" href="{{ url_for('pages.item_page', item_id=p.id) }}">
+    <a class="tile" id="item-{{ p.id }}" href="{{ url_for('pages.item_page', item_id=p.id, source='list', q=q, cat=category, desk=desk) }}">
       {% if p.thumb %}
-      <img class="im" src="{{ p.thumb }}" alt="">
-      {% elif p.photo_hidden %}
-      <div class="ph">photo kept private</div>
+      <img class="im" src="{{ p.thumb }}" loading="lazy" alt="">
       {% else %}
-      <div class="ph">no photo</div>
+      <div class="ph">{{ 'Photo kept private' if p.photo_hidden else 'No photo' }}</div>
       {% endif %}
       <div class="bd">
+        <span class="status {{ p.state }}">{{ {'lost':'Lost', 'found':'Awaiting drop-off', 'at_desk':'Ready for pickup'}[p.state] }}</span>
         <b>{{ p.title }}</b>
-        <small>{% if p.kind == 'lost' %}Lost item{% else %}{{ p.desk_name }}{% endif %}</small>
+        {% if p.kind != 'lost' %}<small>{{ p.desk_name }}</small>{% endif %}
+        <small>{{ category_label[p.category] }} · {{ p.found_at|when }}</small>
       </div>
     </a>
     {% endfor %}
   </div>
+  {% elif filtered %}
+  <section class="card"><h2>No matching items</h2>
+    Try a shorter keyword or clear the filters to see all items.
+  </section>
   {% else %}
-  <div class="card"><p class="hint" style="margin:0">Nothing waiting here right now.</p></div>
+  <section class="card"><h2>No active posts yet</h2>
+    <a class="btn" href="{{ url_for('pages.post_page', kind='lost') }}">I lost something</a>
+    <a class="btn" href="{{ url_for('pages.post_page', kind='found') }}">I found something</a>
+  </section>
   {% endif %}
-</div>
+</main>
 {% endblock %}

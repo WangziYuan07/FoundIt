@@ -95,8 +95,8 @@ GET /admin
 | `base.html` | 全部 | HTML 骨架、引两个 css、引 `_icons.html`、注入 `window.DESKS / window.CATEGORIES` |
 | `map.html` | `/` 和 `/admin` | 地图页。`{% if admin %}` 那块就是 admin 工具条；底部把 pins 以 JSON 塞进 `<script id="pins-data">` |
 | `post.html` | `/post` | 发帖：顶部切换 found / lost；拖图、小地图打点、选分类，found 还要选柜台；`?kind=lost` 直接开寻物模式 |
-| `item.html` | `/item/<id>` | 单品详情 + 状态说明 + 举报按钮 |
-| `list.html` | `/list` | 卡片列表 + 搜索/筛选（地图的降级视图） |
+| `item.html` | `/item/<id>` | 单品详情 + 状态说明 + 举报按钮；从列表进入时返回原筛选结果，到柜台后才显示领取说明 |
+| `list.html` | `/list` | 卡片列表 + 关键词/分类/柜台筛选（地图的降级视图）+ 空结果提示 |
 | `desk.html` | `/desk/<id>` | 柜台：Arriving（还没到）/ Shelf（在架上），两个按钮 |
 | `admin_login.html` | `/admin/login` | 口令页 |
 | `admin_queue.html` | `/admin/queue` | 举报队列（Keep / Take down）+ 归档 + 清理旧照片 |
@@ -111,6 +111,7 @@ GET /admin
 | `js/map.js` | 地图页全部行为：viewBox 缩放平移、画 pin、卡片、筛选、admin 下架 |
 | `js/post.js` | 发帖页：预览图、小地图打点、表单提交 |
 | `js/desk.js` | 柜台页：receive / handover 两个按钮，成功后搬行 |
+| `js/item-report.js` | 单品页举报按钮：请求期间锁定、12 秒超时、失败后可重试 |
 | `css/app.css` | 全部样式（变量在 `:root`，改配色改这里） |
 | `css/admin.css` | 只给 admin 工具条和 `.btn.danger` 用 |
 
@@ -126,6 +127,8 @@ GET /admin
 | `test_private_photos.py` | 敏感照片：落库、公开接口不泄露、只有本柜台/admin 能开、清图清到私有目录 |
 | `test_lost.py` | 失主寻物 pin：无照片/无柜台、不进柜台页、可下架、归档、旧库自动加 kind 列 |
 | `test_offline.py` | 全仓不许有外链 |
+| `test_browse.py` | 列表筛选、从详情返回原结果、不同状态的领取说明、空结果提示 |
+| `report.test.cjs` | Node 检查：举报按钮防重复提交、超时/失败后重试（`node tests/report.test.cjs`） |
 
 ---
 
@@ -256,12 +259,14 @@ lost  ────────────────────────�
 
 ```bat
 cd foundit
-.venv\Scripts\python.exe -m pytest -q          :: 现在 71 passed
+.venv\Scripts\python.exe -m pytest -q          :: 现在 78 passed
+node tests/report.test.cjs                     :: 举报按钮交互检查
 .venv\Scripts\python.exe app.py --lan          :: 前台跑，看日志
 ```
 
 - 测试用临时数据库（`tests/conftest.py` 建在临时目录），不会碰 `foundit.db`。
 - 加一个测试：在 `tests/test_*.py` 里拿 `client` fixture 发请求，断言状态码和数据。
+- 举报按钮的前端行为用 Node 单独检查，不需要启动服务或安装 npm 包。
 - 使用可选的本机长期运行脚本时，日志在 `logs/foundit.log`（服务输出）和 `logs/supervise.log`（看门狗记录）。排障时先看 `supervise.log`，它记录启动、地址变化和重启原因。两份不能合并——子进程继承的 stdout 句柄会覆盖之后追加的行。
 - 想重置演示数据：删掉 `foundit.db`、`uploads/`、`private_uploads/`，再跑 `python seed.py`。
 

@@ -380,3 +380,52 @@ textarea{resize:vertical;min-height:64px}
     max-height:calc(100vh - 230px);max-height:calc(100dvh - 230px);
   }
 }
+
+/* List and item detail only */
+.browse { overflow-wrap:anywhere }
+.browse .filters {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;
+  gap:12px; align-items:end;
+}
+.filters .query { grid-column:1/-1 }
+.browse label { min-width:0; font-size:13px; color:var(--gray); font-weight:600 }
+.browse select, .browse input[type=search] {
+  display:block; width:100%; min-width:0; height:46px; margin-top:5px;
+  padding:0 10px; background:white; color:var(--ink);
+  font-family:inherit; font-size:16px; font-weight:400;
+  border:1px solid #aabac9; border-radius:11px;
+}
+.browse .btn { min-height:46px }
+.browse :focus-visible, .browse .tile:target { outline:3px solid var(--navy); outline-offset:2px }
+.filter-info { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 14px; font-size:14px }
+.filter-info a { white-space:nowrap; text-decoration:underline; padding:8px 0 }
+.browse .grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)) }
+.browse .tile { scroll-margin-top:80px }
+.browse .tile:hover { border-color:var(--navy) }
+.browse .tile .ph, .detail .placeholder { background:var(--card); color:var(--gray); font-size:13px }
+.browse .tile .im { display:block }
+.browse .tile b { font-size:16px; margin:7px 0 4px }
+.browse .tile small, .browse .muted { display:block; font-size:13px; color:var(--gray) }
+.browse .status {
+  display:inline-block; padding:4px 9px; border-radius:12px;
+  font-size:12px; font-weight:700; background:#edf1f4; color:#465363;
+}
+.browse .lost { background:#e3f0ff; color:var(--navy) }
+.browse .found { background:#fff0d4; color:#834600 }
+.browse .at_desk { background:#dbf5eb; color:#116044 }
+.browse .detail { padding:0; overflow:hidden }
+.detail img { display:block; width:100%; max-height:360px; object-fit:contain; background:var(--card) }
+.detail .placeholder { padding:36px 16px; text-align:center }
+.detail .description { padding:20px }
+.detail h1 { margin:10px 0 5px; font-size:23px; color:var(--navy) }
+.detail .deskbox, .detail h2 { margin-top:18px }
+.detail .note { white-space:pre-wrap }
+.browse #reportBtn { width:100% }
+.browse #reportBtn:disabled { cursor:default; color:var(--gray) }
+@media (max-width:540px) {
+  .browse .filters { grid-template-columns:1fr; gap:9px; padding:14px }
+  .browse .tile { flex-direction:row; align-items:center }
+  .browse .tile .im, .browse .tile .ph { width:30%; flex:none; height:128px; padding:0 }
+  .browse .tile .ph { padding:5px; text-align:center }
+  .browse .bd { min-width:0 }
+}
