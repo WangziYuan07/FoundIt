@@ -15,39 +15,49 @@
     <img src="{{ it.photo }}" alt="" style="width:100%;max-height:320px;object-fit:cover;display:block">
     {% else %}
     <div style="height:180px;background:#F4F7FA;display:grid;place-items:center;color:#8A959E;font-size:12.5px;text-align:center">
-      This category is never photographed in public.<br>The desk keeps the photo privately.
+      {% if it.photo_hidden %}
+      This category is never photographed in public.<br>The photo is kept private.
+      {% else %}
+      No photo was added for this item.
+      {% endif %}
     </div>
     {% endif %}
     <div style="padding:18px">
-      <h1 style="font-size:21px;color:#0B2137">{{ it.title }}</h1>
+      <h1 style="font-size:21px;color:var(--navy)">{{ it.title }}</h1>
       <div class="meta" style="font-size:12.5px;color:#8A959E;margin-top:4px">
-        {{ category_label[it.category] }} · found {{ it.found_at|when }}
+        {{ category_label[it.category] }} · {{ 'lost' if it.kind == 'lost' else 'found' }} {{ it.found_at|when }}
       </div>
 
+      {% if it.kind != 'lost' %}
       <div class="deskbox" style="margin-top:14px">
         <div class="k">Waiting at</div>
         <div class="v">{{ it.desk_name }}{% if desk and desk.open %} · open {{ desk.open }}{% endif %}</div>
       </div>
+      {% endif %}
 
       {% if it.note %}
       <p style="font-size:13.5px;color:#5B6770;margin-top:14px">{{ it.note }}</p>
       {% endif %}
 
+      {% if it.kind != 'lost' %}
       <p style="font-size:12.5px;color:#8A959E;margin-top:16px">
         Collect it in person with your student card. The desk checks it, not us.
       </p>
+      {% endif %}
     </div>
   </div>
 
   <div class="card">
     <h2>State</h2>
     <p class="hint" style="margin-bottom:0">
-      {% if state == 'found' %}
+      {% if state == 'lost' %}
+        Reported by its owner. The item is still missing.
+      {% elif state == 'found' %}
         Reported by the finder. Not yet handed to the desk.
       {% elif state == 'at_desk' %}
         On the shelf at {{ it.desk_name }}. Waiting for its owner.
       {% elif state == 'collected' %}
-        Collected. The pin is gone from the map.
+        {% if it.kind == 'lost' %}Resolved. The pin is gone from the map.{% else %}Collected. The pin is gone from the map.{% endif %}
       {% else %}
         Archived after 30 days. Kept as a record only.
       {% endif %}

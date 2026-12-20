@@ -11,7 +11,7 @@
    没有第二套地图代码。
 2. **东西从不真删。** 「下架 / 被人取走」只是把 `items.state` 改成 `collected`，行还在，`events` 里留一笔。
    「归档」是再改成 `archived`。
-3. **全部离线。** 底图是 `static/svg/campus.svg`（手绘，viewBox 0 0 1000 1000），图标是内联 `<use>`，
+3. **全部离线。** 底图是 `static/svg/campus.svg`（学校云谷校区地图 PDF 转出的矢量图，viewBox 0 0 1000 1000），图标是内联 `<use>`，
    没有地图 API、CDN、外链字体。`tests/test_offline.py` 会扫全仓，出现外链就失败。
 
 ---
@@ -23,7 +23,7 @@
 ```
 浏览器 GET /
   └─ routes/pages.py      map_page()
-       ├─ items.list_live()            查 state in (found, at_desk)
+       ├─ items.list_live()            查 state in (found, at_desk, lost)
        ├─ svg_text()                   读 static/svg/campus.svg，内联进页面
        └─ templates/map.html
              └─ static/js/map.js       在 SVG 里画 pin、拖动、缩放、点开卡片
@@ -33,10 +33,11 @@
 
 ```
 templates/post.html
-  └─ static/js/post.js  选图 → 地图上打点 → 选柜台
+  └─ static/js/post.js  顶部切换 found / lost；选图（lost 时可空）→ 地图上打点
+                        found 还要选柜台；lost 不经过柜台
        └─ POST /api/items (multipart)
             └─ routes/api.py  create_item()
-                 ├─ 校验标题/分类/柜台/坐标
+                 ├─ 校验标题/分类/kind/坐标；kind=found 才校验柜台
                  ├─ services/images.py  store()      校验图片、读 EXIF、生成 3 个尺寸、剥掉元数据
                  └─ models/items.py     create()     写 items 一行 + events 一笔，生成 6 位认领码
                      返回 {id, code, url}
@@ -66,7 +67,7 @@ GET /admin
 | `config.py` | **唯一的配置出口**：四个柜台、分类、敏感分类、上传上限、图片尺寸、归档天数、admin 口令、`SECRET_KEY` | 改数据就改这里，别去代码里找 |
 | `db.py` | SQLite 连接（每请求一个，`g` 里存）、首次运行建表 | 几乎不用动 |
 | `schema.sql` | 三张表：`items` / `events` / `reports` | 加字段时要连带 `models/items.py` 一起改 |
-| `models/items.py` | **业务核心**：状态机、增删改查、统计、归档、清图 | 改流程逻辑 |
+| `models/items.py` | **业务核心**：状态机、增删改查、统计、归档、清图；`kind` 分 found（捡到）/ lost（失主寻物） | 改流程逻辑 |
 | `seed.py` | 造 60 条演示数据 + Pillow 画的插画照片（不联网） | 想重置演示库时跑一次 |
 | `supervise.py` | 看门狗：开机常驻、同步 DNS、服务挂了自动重启 | 改常驻行为 |
 | `sync_dns.py` | 把 DuckDNS 记录指向本机今天的局域网 IP | 改域名 |
@@ -93,7 +94,7 @@ GET /admin
 |---|---|---|
 | `base.html` | 全部 | HTML 骨架、引两个 css、引 `_icons.html`、注入 `window.DESKS / window.CATEGORIES` |
 | `map.html` | `/` 和 `/admin` | 地图页。`{% if admin %}` 那块就是 admin 工具条；底部把 pins 以 JSON 塞进 `<script id="pins-data">` |
-| `post.html` | `/post` | 发帖：拖图、小地图打点、选分类和柜台 |
+| `post.html` | `/post` | 发帖：顶部切换 found / lost；拖图、小地图打点、选分类，found 还要选柜台；`?kind=lost` 直接开寻物模式 |
 | `item.html` | `/item/<id>` | 单品详情 + 状态说明 + 举报按钮 |
 | `list.html` | `/list` | 卡片列表 + 搜索/筛选（地图的降级视图） |
 | `desk.html` | `/desk/<id>` | 柜台：Arriving（还没到）/ Shelf（在架上），两个按钮 |
@@ -106,7 +107,7 @@ GET /admin
 
 | 文件 | 干什么 |
 |---|---|
-| `svg/campus.svg` | 手绘底图。`<path class="bld" data-desk="e13">` 把楼和柜台绑起来，点楼会缩放并筛选；`#desktags` 里是四个柜台标签 |
+| `svg/campus.svg` | 底图。学校云谷校区地图 PDF 转出的矢量图（1.2 MB，已裁掉原图左侧图例）。`<rect class="bld hit" data-desk="e13">` 是**透明热区**盖在画好的楼上，把楼和柜台绑起来，点楼会缩放并筛选；`#desktags` 里是四个柜台标签。旧的手绘图留在 `svg/campus-handdrawn-old.svg` |
 | `js/map.js` | 地图页全部行为：viewBox 缩放平移、画 pin、卡片、筛选、admin 下架 |
 | `js/post.js` | 发帖页：预览图、小地图打点、表单提交 |
 | `js/desk.js` | 柜台页：receive / handover 两个按钮，成功后搬行 |
@@ -123,6 +124,7 @@ GET /admin
 | `test_lifecycle.py` | 状态机：found → at_desk → collected → archived、清图 |
 | `test_images.py` | 图片：尺寸生成、元数据清空、敏感分类不公开 |
 | `test_private_photos.py` | 敏感照片：落库、公开接口不泄露、只有本柜台/admin 能开、清图清到私有目录 |
+| `test_lost.py` | 失主寻物 pin：无照片/无柜台、不进柜台页、可下架、归档、旧库自动加 kind 列 |
 | `test_offline.py` | 全仓不许有外链 |
 
 ---
@@ -136,7 +138,9 @@ found ──receive()──► at_desk ──handover()──► collected ─�
   │                    │                        ▲
   └────────────────────┴──────admin_remove()────┘
 
-地图上只显示 found / at_desk
+lost  ──────────────────────────────admin_remove()──► collected ──archive_stale()──► archived
+
+地图上只显示 found / at_desk / lost；lost 没有柜台，不经过 receive / handover
 ```
 
 - `receive`：柜台确认东西到了。只能由该柜台的 key（或 admin）调。
@@ -147,7 +151,7 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 
 ### 三张表
 
-- `items`：一条失物。`x,y` 是 0..1000 的地图坐标；`photo` 是文件名前缀（NULL = 没图）；`photo_hidden` = 1 表示敏感分类，公开页看不到，只有本柜台和 admin 能看图；`code_salt/code_hash` 是 6 位认领码的加盐哈希（明文只在发帖成功那一刻返回给发帖人）。
+- `items`：一条失物或寻物。`kind` = found（捡到）/ lost（失主寻物）；`x,y` 是 0..1000 的地图坐标；`photo` 是文件名前缀（NULL = 没图）；`photo_hidden` = 1 表示敏感分类，公开页看不到，只有本柜台和 admin 能看图；`code_salt/code_hash` 是 6 位认领码的加盐哈希（明文只在发帖成功那一刻返回给发帖人）。
 - `events`：审计流水。`kind` = posted / received / collected / archived / reported / edited / reviewed / photo purged。
 - `reports`：每条举报一行带 reason；`items.report_count` 是冗余计数，给队列和角标用。
 
@@ -200,7 +204,7 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 | 换成学校统一认证 | `routes/admin.py` 的 `is_admin()` |
 | 页面文案 | 对应 `templates/*.html` |
 | 配色 | `static/css/app.css` 的 `:root` 变量 |
-| 地图上的楼、路、湖 | `static/svg/campus.svg`（viewBox 0 0 1000 1000） |
+| 地图上的楼、路、湖 | `static/svg/campus.svg`（viewBox 0 0 1000 1000，学校地图 PDF 转出的矢量图） |
 | pin 长什么样 | `static/js/map.js` 的 `renderPins()` |
 | 加一个页面 | `routes/pages.py` 加路由 + `templates/` 加模板 |
 | 加一个接口 | `routes/api.py`；业务写在 `models/items.py` |
@@ -252,13 +256,13 @@ found ──receive()──► at_desk ──handover()──► collected ─�
 
 ```bat
 cd "C:\Users\34389\Desktop\26 Fall Python\foundit"
-.venv\Scripts\python.exe -m pytest -q          :: 现在 60 passed
+.venv\Scripts\python.exe -m pytest -q          :: 现在 70 passed
 .venv\Scripts\python.exe app.py --lan          :: 前台跑，看日志
 ```
 
 - 测试用临时数据库（`tests/conftest.py` 建在临时目录），不会碰 `foundit.db`。
 - 加一个测试：在 `tests/test_*.py` 里拿 `client` fixture 发请求，断言状态码和数据。
-- 线上日志：`logs/foundit.log`（`supervise.py` 写的），出问题先看它。
+- 线上日志：`logs/foundit.log`（服务输出，`app.py` / `sync_dns.py`）和 `logs/supervise.log`（`supervise.py` 自己的记录）。出问题先看 `supervise.log`，它记了启动、地址变化和重启原因。两份不能合并——子进程继承的 stdout 句柄会覆盖之后追加的行。
 - 想重置演示数据：删掉 `foundit.db`、`uploads/`、`private_uploads/`，再跑 `python seed.py`。
 
 ---

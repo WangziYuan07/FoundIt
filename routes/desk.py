@@ -58,7 +58,10 @@ def private_file(name):
     row = items.by_photo(base)
     if row is None:
         abort(404)
-    allowed = session.get("admin") or request.args.get("key") == DESK_BY_ID[row["desk"]]["key"]
+    desk = DESK_BY_ID.get(row["desk"])           # a lost pin has no desk
+    allowed = session.get("admin") or (
+        desk is not None and request.args.get("key") == desk["key"]
+    )
     if not allowed:
         abort(403)
     return send_from_directory(current_app.config["PRIVATE_DIR"], name, max_age=0)

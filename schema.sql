@@ -8,8 +8,9 @@ CREATE TABLE IF NOT EXISTS items (
     note         TEXT,
     x            INTEGER NOT NULL,              -- 0..1000, resolution free
     y            INTEGER NOT NULL,
-    desk         TEXT    NOT NULL,
-    state        TEXT    NOT NULL DEFAULT 'found',   -- found | at_desk | collected | archived
+    desk         TEXT    NOT NULL,              -- '' for a lost-item pin (no desk involved)
+    kind         TEXT    NOT NULL DEFAULT 'found',   -- found = someone picked it up, lost = owner is looking
+    state        TEXT    NOT NULL DEFAULT 'found',   -- found | lost | at_desk | collected | archived
     found_at     TEXT    NOT NULL,              -- ISO, from EXIF when available
     created_at   TEXT    NOT NULL,
     received_at  TEXT,

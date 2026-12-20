@@ -280,9 +280,11 @@ def main():
             )
 
     con.commit()
-    live = con.execute("SELECT COUNT(*) c FROM items WHERE state IN ('found','at_desk')").fetchone()["c"]
+    live = con.execute(
+        "SELECT COUNT(*) c FROM items WHERE state IN ('found','at_desk','lost')"
+    ).fetchone()["c"]
     print(f"seeded {len(rows)} items, {live} live on the map")
-    for state in ("found", "at_desk", "collected", "archived"):
+    for state in ("found", "at_desk", "lost", "collected", "archived"):
         n = con.execute("SELECT COUNT(*) c FROM items WHERE state=?", (state,)).fetchone()["c"]
         print(f"  {state:9s} {n}")
     con.close()

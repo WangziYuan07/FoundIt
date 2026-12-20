@@ -1,0 +1,40 @@
+/* Offline demo chrome. The app styles come before this file. */
+
+/* Keep the demo menu visible, but let the page headers scroll away so they
+   never fight the menu for the top edge of the screen. */
+.demo-bar{
+  position:sticky;top:0;z-index:70;
+  display:flex;align-items:center;gap:4px;
+  padding:5px 10px;background:#014A8F;color:#C5D3E0;
+  border-bottom:1px solid rgba(255,255,255,.12);
+  overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+}
+.demo-bar::-webkit-scrollbar{display:none}
+.demo-tag{
+  flex:none;background:var(--orange);color:#3A2400;font-weight:800;
+  font-size:9px;letter-spacing:.1em;padding:2px 5px;border-radius:4px;
+}
+.demo-bar a,.demo-bar button{
+  flex:none;color:#D3DFEA;background:transparent;font:inherit;font-size:12px;font-weight:600;
+  text-decoration:none;padding:4px 8px;border-radius:7px;
+  border:1px solid rgba(255,255,255,.14);cursor:pointer;
+}
+.demo-bar a:hover,.demo-bar button:hover{background:rgba(255,255,255,.1);color:#fff}
+.demo-bar a.on{background:rgba(240,143,4,.16);border-color:#B36B00;color:#FFD18A}
+.demo-bar .spacer{flex:1}
+.demo-bar .demo-note{flex:none;color:#7D93A8;font-size:11px}
+@media (max-width:760px){
+  .demo-bar .demo-note{display:none}
+}
+.topbar,.chips,.admintoolbar{position:static !important}
+
+/* admin queue stat cards (copied from admin_queue.html) */
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+          padding:16px 18px 0;max-width:780px;margin:0 auto}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:24px;color:var(--navy);line-height:1.1}
+.stat span{font-size:11.5px;color:var(--lgray)}
+.stat.hot{border-color:#E7B9B9;background:#FDF2F2}
+.stat.hot b{color:#B02A2A}
+.sec h2 .pill{background:#E8EDF3;color:#5B6770}
+@media (max-width:520px){.statgrid{grid-template-columns:repeat(2,1fr)}}

@@ -7,7 +7,7 @@
     <svg class="ic"><use href="#i-arrow"/></svg>
   </a>
   <div class="brand" style="font-size:16px">List view</div>
-  <div class="stats"><b>{{ count }}</b> waiting</div>
+  <div class="stats"><b>{{ count }}</b> on the map</div>
 </header>
 
 <div class="page">
@@ -28,12 +28,14 @@
     <a class="tile" href="{{ url_for('pages.item_page', item_id=p.id) }}">
       {% if p.thumb %}
       <img class="im" src="{{ p.thumb }}" alt="">
-      {% else %}
+      {% elif p.photo_hidden %}
       <div class="ph">photo kept private</div>
+      {% else %}
+      <div class="ph">no photo</div>
       {% endif %}
       <div class="bd">
         <b>{{ p.title }}</b>
-        <small>{{ p.desk_name }}</small>
+        <small>{% if p.kind == 'lost' %}Lost item{% else %}{{ p.desk_name }}{% endif %}</small>
       </div>
     </a>
     {% endfor %}

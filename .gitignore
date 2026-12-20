@@ -16,6 +16,7 @@ foundit.db-wal
 foundit.db-shm
 uploads/
 private_uploads/
+backup-before-clear/
 
 # 密钥
 duckdns.token

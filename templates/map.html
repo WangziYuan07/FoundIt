@@ -26,7 +26,7 @@
   <a class="iconbtn" href="{{ url_for('pages.list_page') }}" title="List view" aria-label="List view">
     <svg class="ic"><use href="#i-list"/></svg>
   </a>
-  <div class="stats"><b id="count">{{ count }}</b> waiting · 4 desks</div>
+  <div class="stats"><b id="count">{{ count }}</b> on the map · 4 desks</div>
 </header>
 
 <nav class="chips" id="chips">
@@ -46,14 +46,15 @@
       <button id="zreset" title="Whole campus" aria-label="Whole campus">⌂</button>
     </div>
     <div class="legend">
-      <span><i class="dot-pin"></i>item</span>
+      <span><i class="dot-pin"></i>found item</span>
+      <span><i class="dot-lost"></i>lost item</span>
       <span><i class="dot-desk"></i>desk</span>
     </div>
   </div>
 
   <aside class="side">
     <a class="btn primary sidepost" href="{{ url_for('pages.post_page') }}">
-      <svg class="ic"><use href="#i-plus"/></svg> Report a found item
+      <svg class="ic"><use href="#i-plus"/></svg> Report an item
     </a>
     <div class="sidehead">Waiting now</div>
     {% for p in pins[:9] %}
@@ -61,7 +62,7 @@
       {% if p.thumb %}<img src="{{ p.thumb }}" alt="">{% else %}<div class="ph">?</div>{% endif %}
       <div class="bd">
         <b>{{ p.title }}</b>
-        <small>{{ p.desk_name }} · {{ p.found_at[11:16] }}</small>
+        <small>{% if p.kind == 'lost' %}Lost item{% else %}{{ p.desk_name }}{% endif %} · {{ p.found_at[11:16] }}</small>
       </div>
     </a>
     {% endfor %}
@@ -70,7 +71,7 @@
 </main>
 
 <a class="fab" href="{{ url_for('pages.post_page') }}">
-  <span class="plus">+</span> Report a found item
+  <span class="plus">+</span> Report an item
 </a>
 
 <aside class="sheet" id="sheet" aria-live="polite">

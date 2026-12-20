@@ -1,26 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Report a found item · FoundIt{% endblock %}
+{% block title %}{{ 'Report a lost item' if kind == 'lost' else 'Report a found item' }} · FoundIt{% endblock %}
+
+{% block bodyattrs %} data-kind="{{ kind }}"{% endblock %}
 
 {% block content %}
 <header class="topbar">
   <a class="iconbtn" href="{{ url_for('pages.map_page') }}" aria-label="Back to map">
     <svg class="ic"><use href="#i-arrow"/></svg>
   </a>
-  <div class="brand" style="font-size:16px">Report a found item</div>
+  <div class="brand" style="font-size:16px">
+    <span class="only-found">Report a found item</span>
+    <span class="only-lost">Report a lost item</span>
+  </div>
 </header>
 
 <div class="page" id="formWrap">
+  <div class="kindswitch" id="kindSwitch" role="tablist" aria-label="What are you reporting?">
+    <button type="button" class="kindtab{% if kind != 'lost' %} active{% endif %}"
+            data-kind="found" role="tab"
+            aria-selected="{{ 'true' if kind != 'lost' else 'false' }}">I found an item</button>
+    <button type="button" class="kindtab{% if kind == 'lost' %} active{% endif %}"
+            data-kind="lost" role="tab"
+            aria-selected="{{ 'true' if kind == 'lost' else 'false' }}">I lost an item</button>
+  </div>
+
   <form id="postForm" novalidate>
 
     <section class="card">
-      <div class="step"><span class="n">1</span><b>Take a photo</b></div>
-      <p class="hint">The time it was found is read from the photo, so you do not have to remember it.</p>
+      <div class="step">
+        <span class="n">1</span>
+        <b class="only-found">Take a photo</b>
+        <b class="only-lost">Add a photo (optional)</b>
+      </div>
+      <p class="hint only-found">The time it was found is read from the photo, so you do not have to remember it.</p>
+      <p class="hint only-lost">A photo makes it easier to recognise. You can post without one.</p>
 
       <label class="drop" id="drop" for="photo">
-        <span id="dropText">Tap to take a photo or choose one<br><span class="muted" style="font-size:11.5px">jpeg · png · webp · up to 8 MB</span></span>
+        <span id="dropText">
+          <span class="only-found">Tap to take a photo or choose one<br><span class="muted" style="font-size:11.5px">jpeg · png · webp · up to 8 MB</span></span>
+          <span class="only-lost">Tap to add a photo<br><span class="muted" style="font-size:11.5px">optional — jpeg · png · webp · up to 8 MB</span></span>
+        </span>
         <img id="preview" class="hidden" alt="">
       </label>
-      <input type="file" id="photo" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="photo" accept="image/*"{% if kind != 'lost' %} capture="environment"{% endif %} class="hidden">
 
       <label class="field" for="title">What is it?</label>
       <input type="text" id="title" name="title" maxlength="60" placeholder="Black umbrella" required>
@@ -34,17 +56,32 @@
     </section>
 
     <section class="card">
-      <div class="step"><span class="n">2</span><b>Tap the spot</b></div>
-      <p class="hint">Zoom in and tap exactly where you picked it up.</p>
+      <div class="step">
+        <span class="n">2</span>
+        <b class="only-found">Tap the spot</b>
+        <b class="only-lost">Tap where you lost it</b>
+      </div>
+      <p class="hint only-found">Zoom in and tap exactly where you picked it up.</p>
+      <p class="hint only-lost">Zoom in and tap the place where you last saw it.</p>
 
-      <div class="minimap" id="miniWrap">{{ svg|safe }}</div>
+      <div class="minimap" id="miniWrap">
+        {{ svg|safe }}
+        <div class="mapctl">
+          <button type="button" id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" id="zout" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" id="zreset" title="Whole campus" aria-label="Whole campus">⌂</button>
+        </div>
+      </div>
       <div class="hintline" style="text-align:center">Position: <span id="picked" class="picked">not set yet</span></div>
 
-      <label class="field" for="note">Anything else? (optional)</label>
+      <label class="field" for="note">
+        <span class="only-found">Anything else? (optional)</span>
+        <span class="only-lost">Description (optional)</span>
+      </label>
       <textarea id="note" maxlength="140" placeholder="Third floor, by the printer."></textarea>
     </section>
 
-    <section class="card">
+    <section class="card only-found">
       <div class="step"><span class="n">3</span><b>Choose the desk</b></div>
       <p class="hint">Where will you hand it in? The pin tells everyone.</p>
       <div class="deskgrid" id="deskGrid">
@@ -70,7 +107,8 @@
     <h2 style="font-size:19px">It is on the map</h2>
     <p class="hint" style="margin-top:6px">Keep this code — it is the only way to edit your post for the next 12 hours.</p>
     <div class="code" id="codeBox">------</div>
-    <p class="hintline">Hand the item to the desk, and they will mark it as received.</p>
+    <p class="hintline only-found">Hand the item to the desk, and they will mark it as received.</p>
+    <p class="hintline only-lost">Come back to the map to see if it turns up.</p>
     <div style="display:flex;gap:10px;margin-top:18px">
       <a class="btn grow" id="itemLink" href="#">Open item page</a>
       <a class="btn primary grow" href="{{ url_for('pages.map_page') }}">Back to map</a>

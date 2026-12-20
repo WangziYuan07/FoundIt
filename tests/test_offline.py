@@ -45,8 +45,35 @@ def test_campus_map_is_a_local_svg():
     assert svg.lstrip().startswith("<svg")
     assert 'viewBox="0 0 1000 1000"' in svg
     assert 'id="pins"' in svg          # JS injects pins here
-    assert svg.count('class="bld"') >= 10
+    # 底图现在是学校（最新）云谷校区地图.pdf 转出的矢量图，建筑是画在图里的，
+    # 所以 .bld 是一层透明热区，class 写成 "bld hit"，只接点击不挡画面。
+    assert svg.count('class="bld') >= 10
     assert svg.count('class="desk"') == 4
+
+
+def test_desk_tag_labels_sit_inside_their_pills():
+    """All four desk names must be drawn in their own pill, centred on it."""
+    svg = (ROOT / "static" / "svg" / "campus.svg").read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'<g class="desk" data-desk="(?P<id>[^"]+)"[^>]*>\s*'
+        r'<rect x="(?P<rx>[\d.]+)" y="(?P<ry>[\d.]+)" '
+        r'width="(?P<rw>[\d.]+)" height="(?P<rh>[\d.]+)"[^>]*/>\s*'
+        r'<text x="(?P<tx>[\d.]+)" y="(?P<ty>[\d.]+)">(?P<label>[^<]+)</text>',
+        re.S,
+    )
+    tags = list(pattern.finditer(svg))
+    assert len(tags) == 4
+    for tag in tags:
+        rx, ry = float(tag["rx"]), float(tag["ry"])
+        rw, rh = float(tag["rw"]), float(tag["rh"])
+        tx, ty = float(tag["tx"]), float(tag["ty"])
+        assert tag["label"].strip(), f'{tag["id"]} has no label'
+        assert abs(tx - (rx + rw / 2)) <= 1, (
+            f'{tag["id"]} label is not horizontally centred'
+        )
+        assert ry + rh / 4 <= ty <= ry + rh * 3 / 4, (
+            f'{tag["id"]} label is outside its pill'
+        )
 
 
 def test_icons_are_inline_not_a_font():

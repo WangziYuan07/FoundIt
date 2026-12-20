@@ -2,8 +2,10 @@
 
 一个把校园地图当索引的失物招领：捡到东西的人**拍照 → 在地图上打一个点 → 选择送到哪个前台**；
 丢东西的人在**地图上点那些点**看信息，取走后由前台**把点删掉**。
+丢了东西的人也可以在发布页切换到 **I lost an item**，在地图上打一个寻物点，写上描述、
+照片可选，不经过柜台（`items.kind = 'lost'`，地图上是蓝色 pin）。
 
-全部离线：底图是手绘 SVG，图标是内联 SVG，没有任何地图 API、CDN、外链字体。
+全部离线：底图是学校云谷校区地图转出的矢量 SVG，图标是内联 SVG，没有任何地图 API、CDN、外链字体。
 （`tests/test_offline.py` 会扫描全仓，出现外链就 fail。）
 
 ---
@@ -49,7 +51,8 @@ foundit-start.vbs   →  supervise.py  →  sync_dns.py  →  app.py --lan
 
 - `supervise.py` 是看门狗：先同步 DuckDNS，再起服务；服务挂了 5 秒后自己重启；
   8000 端口已经有服务时它直接退出，不会起第二份。
-- 全静默，没有黑窗口。日志在 `logs/foundit.log`（超过 5MB 自动轮转成 `.log.1`）。
+- 全静默，没有黑窗口。日志两份：`logs/foundit.log`（服务输出）和 `logs/supervise.log`（看门狗记录，含地址变化），超过 5MB 自动轮转成 `.log.1`。
+- 换 Wi-Fi 或换网段时会自动把 DuckDNS 推到新地址（看门狗每 60 秒查一次），不用重启。
 - 想关掉：双击 `stop-foundit.cmd`（它先写 `stop.flag` 让看门狗别再拉起来，再杀进程）。
 - 想重新开：双击 `foundit-start.vbs`。
 
@@ -114,15 +117,15 @@ foundit-start.vbs         启动器（启动文件夹里放一份，指向 super
 stop-foundit.cmd          彻底停掉
 config.py                 四个柜台、类别、上限、ADMIN_KEY、SECRET_KEY
 db.py / schema.sql        SQLite，一个文件就是一个库
-models/items.py           状态机：found → at_desk → collected → archived
+models/items.py           状态机：found → at_desk → collected → archived；lost → collected → archived
 services/images.py        校验 / EXIF 时间 / 三种尺寸 / 去元数据 / 敏感占位
 routes/pages.py           用户版页面（地图、发布、详情、列表）
 routes/admin.py           管理版（地图 + 队列 + 移除接口）
 routes/desk.py            四个柜台
 templates/                map / post / item / list / desk / admin_login / admin_queue / trace
-static/svg/campus.svg     手绘底图，viewBox 0 0 1000 1000
+static/svg/campus.svg     底图，学校云谷校区地图 PDF 转出的矢量图，viewBox 0 0 1000 1000
 static/js/map.js          点击换算、拖动、缩放、pin 渲染、Take down
-tests/                    41 个用例
+tests/                    70 个用例
 ```
 
 ## 已经守住的三条规则
@@ -131,7 +134,7 @@ tests/                    41 个用例
 2. **证件、钥匙不公开照片**：放大 `private_uploads/`，公开接口里 `photo` 字段就是 `null`。
 3. **照片里的元数据全部清掉**，对外只留你亲手打的点。
 
-`pytest -q` → 41 passed。
+`pytest -q` → 70 passed。
 
 ## 还没做的
 

@@ -6,7 +6,6 @@ Run for the LAN:  python app.py --lan
 import argparse
 import json
 import socket
-from pathlib import Path
 
 from flask import Flask
 
@@ -38,8 +37,7 @@ def create_app():
     items.DESK_NAMES.update({d["id"]: d["name"] for d in DESKS})
 
     db.init_app(app)
-    if not Path(DB_PATH).exists():
-        db.init_db(app)
+    db.init_db(app)          # creates tables, and adds new columns to an old database
 
     from routes.admin import bp as admin_bp
     from routes.api import bp as api_bp

@@ -114,12 +114,14 @@
     var r = 9.5 * k;
     pinsG.textContent = '';
     items.forEach(function (it) {
+      var lost = it.kind === 'lost';
       var g = document.createElementNS(NS, 'g');
-      g.setAttribute('class', 'pin' + (it.id === selectedId ? ' sel' : ''));
+      g.setAttribute('class', 'pin' + (lost ? ' lost' : '') + (it.id === selectedId ? ' sel' : ''));
       g.setAttribute('transform', 'translate(' + it.x + ',' + it.y + ')');
       g.setAttribute('role', 'button');
       g.setAttribute('tabindex', '0');
-      g.setAttribute('aria-label', it.title + ', waiting at ' + (it.desk_name || it.desk));
+      g.setAttribute('aria-label', it.title + (lost ? ', lost item'
+        : ', waiting at ' + (it.desk_name || it.desk)));
 
       var ring = document.createElementNS(NS, 'circle');
       ring.setAttribute('class', 'ring');
@@ -131,7 +133,8 @@
       tail.setAttribute('d', 'M0,' + (r * 2.05).toFixed(2) +
         ' L' + (-tr).toFixed(2) + ',' + (r * 0.5).toFixed(2) +
         ' L' + tr.toFixed(2) + ',' + (r * 0.5).toFixed(2) + ' Z');
-      tail.setAttribute('fill', it.id === selectedId ? '#0B2137' : '#E0552B');
+      tail.setAttribute('fill', it.id === selectedId ? '#014A8F'
+        : (lost ? '#014A8F' : '#F08F04'));
 
       var dot = document.createElementNS(NS, 'circle');
       dot.setAttribute('r', r.toFixed(2));
@@ -151,22 +154,24 @@
   function openItem(it) {
     selectedId = it.id;
     renderPins();
+    var lost = it.kind === 'lost';
     var desk = DESK[it.desk] || { name: it.desk_name, open: '' };
     var photo = it.photo
       ? '<img class="photo" src="' + it.photo + '" alt="">'
-      : '<div class="ph">photo kept<br>private</div>';
+      : '<div class="ph">' + (it.photo_hidden ? 'photo kept<br>private' : 'no photo') + '</div>';
 
     sheetBody.innerHTML =
       '<div class="row">' + photo +
         '<div style="min-width:0">' +
           '<h3>' + esc(it.title) + '</h3>' +
           '<div class="meta">' + (CAT_LABEL[it.category] || it.category) +
-            ' · found ' + fmtWhen(it.found_at) + '</div>' +
+            ' · ' + (lost ? 'lost ' : 'found ') + fmtWhen(it.found_at) + '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="deskbox"><div class="k">Waiting at</div>' +
-        '<div class="v">' + esc(desk.name || it.desk_name) +
-        (desk.open ? ' · open ' + desk.open : '') + '</div></div>' +
+      (lost ? '' :
+        '<div class="deskbox"><div class="k">Waiting at</div>' +
+          '<div class="v">' + esc(desk.name || it.desk_name) +
+          (desk.open ? ' · open ' + desk.open : '') + '</div></div>') +
       (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') +
       '<div class="actions">' +
         '<a class="btn primary grow" href="/item/' + it.id + '">Open item page</a>' +
@@ -261,21 +266,12 @@
   /* ---------------- desk tags ---------------- */
 
   function deskTapped(deskId) {
-    filter.desk = (filter.desk === deskId) ? 'all' : deskId;
-    document.querySelectorAll('#desktags .desk').forEach(function (g) {
-      g.classList.toggle('on', g.dataset.desk === filter.desk);
-    });
-    document.querySelectorAll('.bld').forEach(function (p) {
-      p.classList.toggle('is-active', p.dataset.desk && p.dataset.desk === filter.desk);
-    });
-    clearDesk.style.display = filter.desk === 'all' ? 'none' : '';
-    var building = document.querySelector('.bld[data-desk="' + deskId + '"]');
-    if (building && filter.desk !== 'all' && building.getBBox) {
-      zoomToBox(building.getBBox(), 2.4);
-    } else {
-      tweenTo({ x: 0, y: 0, w: 1000 }, 300);
+    var desk = DESK[deskId];
+    var url = '/desk/' + encodeURIComponent(deskId);
+    if (!window.ADMIN && desk && desk.key) {
+      url += '?key=' + encodeURIComponent(desk.key);
     }
-    applyFilter();
+    window.location.href = url;
   }
 
   document.querySelectorAll('#desktags .desk').forEach(function (g) {
@@ -291,8 +287,29 @@
   /* ---------------- pan, zoom, tap ---------------- */
 
   var invAtStart = null, startClient = null, moved = 0, vbAtStart = null;
+  var pointers = new Map();     /* pointerId -> {x, y}，用来认双指捏合 */
+  var pinch = null;
 
   svg.addEventListener('pointerdown', function (e) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 2) {
+      /* 第二根指头落下：从拖动切成捏合，这一下不算点 */
+      var pts = Array.from(pointers.values());
+      var cx = (pts[0].x + pts[1].x) / 2;
+      var cy = (pts[0].y + pts[1].y) / 2;
+      pinch = {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        anchor: clientToMap(cx, cy),
+        vb0: { x: vb.x, y: vb.y, w: vb.w }
+      };
+      dragging = false;
+      moved = 0;
+      svg.classList.remove('dragging');
+      try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
+
     if (e.target.closest('.pin') || e.target.closest('.desk')) return;
     dragging = true;
     moved = 0;
@@ -304,6 +321,23 @@
   });
 
   svg.addEventListener('pointermove', function (e) {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pinch && pointers.size >= 2) {
+      var list = Array.from(pointers.values());
+      var d = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+      if (pinch.dist < 12 || d < 12) return;
+      var newW = clamp(pinch.vb0.w * (pinch.dist / d), 170, 1000);
+      var k = newW / pinch.vb0.w;
+      vb.x = pinch.anchor.x - (pinch.anchor.x - pinch.vb0.x) * k;
+      vb.y = pinch.anchor.y - (pinch.anchor.y - pinch.vb0.y) * k;
+      vb.w = newW;
+      vb.h = newW;
+      clampView();
+      applyViewBox();
+      return;
+    }
+
     if (!dragging) return;
     var dxPx = e.clientX - startClient.x;
     var dyPx = e.clientY - startClient.y;
@@ -319,6 +353,8 @@
   });
 
   function endDrag(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
     if (!dragging) return;
     dragging = false;
     svg.classList.remove('dragging');
@@ -329,7 +365,12 @@
     }
   }
   svg.addEventListener('pointerup', endDrag);
-  svg.addEventListener('pointercancel', function () { dragging = false; svg.classList.remove('dragging'); });
+  svg.addEventListener('pointercancel', function (e) {
+    pointers.delete(e.pointerId);
+    pinch = null;
+    dragging = false;
+    svg.classList.remove('dragging');
+  });
 
   svg.addEventListener('wheel', function (e) {
     e.preventDefault();

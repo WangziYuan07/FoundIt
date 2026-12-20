@@ -1,7 +1,9 @@
 """Item lifecycle: create, read, receive, hand over, report, archive.
 
-States: found -> at_desk -> collected -> archived
-Live on the map: found, at_desk
+Two kinds of pin share one table:
+  found -> at_desk -> collected -> archived        (a finder's report)
+  lost  -> collected -> archived                   (an owner's lost-item report)
+Live on the map: found, at_desk, lost
 """
 import hashlib
 import secrets
@@ -10,7 +12,8 @@ from datetime import datetime, timedelta
 from db import get_db
 
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"   # no 0/O/1/I
-LIVE = ("found", "at_desk")
+LIVE = ("found", "at_desk", "lost")
+KINDS = ("found", "lost")
 DESK_NAMES = {}          # filled by app factory; avoids importing config everywhere
 
 
@@ -23,7 +26,13 @@ def iso(dt):
 
 
 def make_code():
-    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
+    code = ""
+
+    for i in range(6):
+        char = secrets.choice(CODE_ALPHABET)
+        code = code + char
+
+    return code
 
 
 def hash_code(code, salt):
@@ -37,20 +46,28 @@ def _log(db, item_id, kind, actor, detail=None):
     )
 
 
-def create(title, category, note, x, y, desk, found_at, photo=None, photo_hidden=0):
+def create(title, category, note, x, y, desk, found_at, photo=None, photo_hidden=0,
+           kind="found"):
+    if kind not in KINDS:
+        raise ValueError(f"unknown kind: {kind}")
     db = get_db()
     code = make_code()
     salt = secrets.token_hex(8)
+    state = "lost" if kind == "lost" else "found"
+    if kind == "lost":
+        desk = ""                     # an owner's pin does not go to a desk
     cur = db.execute(
         """INSERT INTO items
-           (title, category, note, x, y, desk, state, found_at, created_at,
+           (title, category, note, x, y, desk, kind, state, found_at, created_at,
             photo, photo_hidden, code_salt, code_hash)
-           VALUES (?,?,?,?,?,?, 'found', ?,?,?,?,?,?)""",
-        (title, category, note, x, y, desk, iso(found_at), iso(now()),
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (title, category, note, x, y, desk, kind, state, iso(found_at), iso(now()),
          photo, photo_hidden, salt, hash_code(code, salt)),
     )
     item_id = cur.lastrowid
-    _log(db, item_id, "posted", "finder", f"{category} at ({x},{y}) -> {desk}")
+    actor = "owner" if kind == "lost" else "finder"
+    detail = f"{category} at ({x},{y})" + (f" -> {desk}" if kind == "found" else "")
+    _log(db, item_id, "posted", actor, detail)
     db.commit()
     return item_id, code
 
@@ -67,25 +84,43 @@ def check_code(item_id, code):
 
 
 def list_live(category=None, desk=None, q=None, limit=500):
-    sql = "SELECT * FROM items WHERE state IN ('found','at_desk')"
-    args = []
-    if category and category != "all":
-        sql += " AND category = ?"
-        args.append(category)
-    if desk and desk != "all":
-        sql += " AND desk = ?"
-        args.append(desk)
-    if q:
-        sql += " AND (title LIKE ? OR note LIKE ?)"
-        args += [f"%{q}%", f"%{q}%"]
-    sql += " ORDER BY created_at DESC LIMIT ?"
-    args.append(limit)
-    return get_db().execute(sql, args).fetchall()
+    rows = get_db().execute("SELECT * FROM items").fetchall()
+    result = []
+
+    for row in rows:
+
+        if row["state"] not in LIVE:
+            continue
+
+        if category and category != "all" and row["category"] != category:
+            continue
+
+        if desk and desk != "all" and row["desk"] != desk:
+            continue
+
+        if q:
+            title = row["title"].lower()
+            note = (row["note"] or "").lower()
+
+            if q.lower() not in title and q.lower() not in note:
+                continue
+
+        result.append(row)
+
+    result.sort(
+        key=lambda row: row["created_at"],
+        reverse=True
+    )
+
+    if limit < 0:
+        return result
+
+    return result[:limit]
 
 
 def count_live():
     row = get_db().execute(
-        "SELECT COUNT(*) AS n FROM items WHERE state IN ('found','at_desk')"
+        "SELECT COUNT(*) AS n FROM items WHERE state IN ('found','at_desk','lost')"
     ).fetchone()
     return row["n"]
 
@@ -94,10 +129,12 @@ def by_desk(desk):
     """Both buckets the desk console needs, in one query each."""
     db = get_db()
     incoming = db.execute(
-        "SELECT * FROM items WHERE desk = ? AND state = 'found' ORDER BY created_at DESC", (desk,)
+        "SELECT * FROM items WHERE kind = 'found' AND desk = ? AND state = 'found'"
+        " ORDER BY created_at DESC", (desk,)
     ).fetchall()
     shelf = db.execute(
-        "SELECT * FROM items WHERE desk = ? AND state = 'at_desk' ORDER BY created_at DESC", (desk,)
+        "SELECT * FROM items WHERE kind = 'found' AND desk = ? AND state = 'at_desk'"
+        " ORDER BY created_at DESC", (desk,)
     ).fetchall()
     return incoming, shelf
 
@@ -146,12 +183,19 @@ def report(item_id, reason=None):
 # --- the admin side ---------------------------------------------------------
 
 def reports_queue():
-    """Pins somebody flagged, worst first."""
-    return get_db().execute(
-        """SELECT * FROM items
-           WHERE report_count > 0 AND state IN ('found','at_desk')
-           ORDER BY report_count DESC, id DESC"""
-    ).fetchall()
+    rows = get_db().execute("SELECT * FROM items").fetchall()
+    queue = []
+
+    for row in rows:
+        if row["report_count"] > 0 and row["state"] in LIVE:
+            queue.append(row)
+
+    queue.sort(
+        key=lambda row: (row["report_count"], row["id"]),
+        reverse=True
+    )
+
+    return queue
 
 
 def admin_remove(item_id, actor="admin"):
@@ -180,45 +224,62 @@ def dismiss_reports(item_id, actor="admin"):
 
 
 def counts():
-    """One query for the numbers at the top of the admin page."""
-    db = get_db()
-    out = {r["state"]: r["c"] for r in db.execute(
-        "SELECT state, COUNT(*) c FROM items GROUP BY state").fetchall()}
-    out.setdefault("found", 0)
-    out.setdefault("at_desk", 0)
-    out.setdefault("collected", 0)
-    out.setdefault("archived", 0)
-    out["live"] = out["found"] + out["at_desk"]
-    out["reported"] = db.execute(
-        "SELECT COUNT(*) c FROM items WHERE report_count > 0 AND state IN ('found','at_desk')"
-    ).fetchone()["c"]
+    rows = get_db().execute(
+        "SELECT state, report_count FROM items"
+    ).fetchall()
+
+    out = {
+        "found": 0,
+        "at_desk": 0,
+        "lost": 0,
+        "collected": 0,
+        "archived": 0
+    }
+
+    reported = 0
+
+    for row in rows:
+        state = row["state"]
+        out[state] = out.get(state, 0) + 1
+
+        if row["report_count"] > 0 and state in LIVE:
+            reported += 1
+
+    out["live"] = out["found"] + out["at_desk"] + out["lost"]
+    out["reported"] = reported
+
     return out
 
 
 def archive_stale(days=30, dry_run=False):
-    """Anything past its time becomes a record, not a pin.
-
-    Two ways to get here: nobody collected it (30 days since it was posted),
-    or somebody did (30 days since it was handed over). Both end in 'archived'
-    so the counting does not drift apart.
-    """
     db = get_db()
     cutoff = iso(now() - timedelta(days=days))
-    rows = db.execute(
-        """SELECT id, state FROM items
-           WHERE (state IN ('found','at_desk') AND created_at < ?)
-              OR (state = 'collected'        AND collected_at < ?)""",
-        (cutoff, cutoff),
-    ).fetchall()
+    all_rows = db.execute("SELECT * FROM items").fetchall()
+    rows = []
+
+    for row in all_rows:
+        if row["state"] in LIVE:
+            if row["created_at"] < cutoff:
+                rows.append(row)
+        elif row["state"] == "collected":
+            if row["collected_at"] is not None and row["collected_at"] < cutoff:
+                rows.append(row)
+
+    ids = []
+    for row in rows:
+        ids.append(row["id"])
+
     if dry_run:
-        return [r["id"] for r in rows]
-    for r in rows:
+        return ids
+
+    for row in rows:
         db.execute(
-            "UPDATE items SET state = 'archived', archived_at = ? WHERE id = ?", (iso(now()), r["id"])
+            "UPDATE items SET state = 'archived', archived_at = ? WHERE id = ?",
+            (iso(now()), row["id"])
         )
-        _log(db, r["id"], "archived", "system", f"{days} days ({r['state']})")
+        _log(db, row["id"], "archived", "system", f"{days} days ({row['state']})")
     db.commit()
-    return [r["id"] for r in rows]
+    return ids
 
 
 def purge_photos(days=30, upload_dir=None, private_dir=None, dry_run=False):
@@ -305,6 +366,7 @@ def to_dict(row, desk_names=None, allow_private=False, private_key=None):
         "desk": row["desk"],
         "desk_name": names.get(row["desk"], row["desk"]),
         "state": row["state"],
+        "kind": row["kind"],
         "found_at": row["found_at"],
         "created_at": row["created_at"],
         "photo_hidden": hidden,

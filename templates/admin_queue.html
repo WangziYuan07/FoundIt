@@ -51,7 +51,7 @@
       <div class="bd">
         <b>{{ it.title }}</b>
         <small>
-          {{ category_label[it.category] }} · {{ it.desk_name }} ·
+          {{ category_label[it.category] }} · {% if it.kind == 'lost' %}lost item{% else %}{{ it.desk_name }}{% endif %} ·
           {{ it.report_count }} report{{ '' if it.report_count == 1 else 's' }}
           {% if it.note %} · {{ it.note }}{% endif %}
         </small>

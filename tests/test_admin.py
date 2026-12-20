@@ -196,4 +196,4 @@ def test_counts_are_internally_consistent(client, app, photo_bytes):
         c = items.counts()
     assert c["live"] == 1
     assert c["collected"] == 1
-    assert c["live"] == c["found"] + c["at_desk"]
+    assert c["live"] == c["found"] + c["at_desk"] + c["lost"]

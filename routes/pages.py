@@ -41,7 +41,11 @@ def map_page():
 
 @bp.get("/post")
 def post_page():
-    return render_template("post.html", svg=svg_text(), category_label=CATEGORY_LABEL)
+    kind = request.args.get("kind", "found")
+    if kind not in ("found", "lost"):
+        kind = "found"
+    return render_template("post.html", svg=svg_text(),
+                           category_label=CATEGORY_LABEL, kind=kind)
 
 
 @bp.get("/item/<int:item_id>")
