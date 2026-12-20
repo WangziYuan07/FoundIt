@@ -1,6 +1,6 @@
 # FoundIt 源码导读
 
-写给要自己改代码的人。读完这一页，你应该知道每个文件管什么、改一个东西该动哪一行。
+本文件面向维护者：说明每个文件负责什么、一次请求如何流转、常见修改入口和维护注意事项。
 
 ---
 
@@ -11,8 +11,8 @@
    没有第二套地图代码。
 2. **东西从不真删。** 「下架 / 被人取走」只是把 `items.state` 改成 `collected`，行还在，`events` 里留一笔。
    「归档」是再改成 `archived`。
-3. **全部离线。** 底图是 `static/svg/campus.svg`（学校云谷校区地图 PDF 转出的矢量图，viewBox 0 0 1000 1000），图标是内联 `<use>`，
-   没有地图 API、CDN、外链字体。`tests/test_offline.py` 会扫全仓，出现外链就失败。
+3. **前端资源自包含。** 底图是 `static/svg/campus.svg`（学校云谷校区地图 PDF 转出的矢量图，viewBox 0 0 1000 1000），图标是内联 `<use>`，
+   不依赖外部地图 API、CDN 或字体。`tests/test_offline.py` 会检查模板和静态文件，出现外链就失败。
 
 ---
 
@@ -69,9 +69,9 @@ GET /admin
 | `schema.sql` | 三张表：`items` / `events` / `reports` | 加字段时要连带 `models/items.py` 一起改 |
 | `models/items.py` | **业务核心**：状态机、增删改查、统计、归档、清图；`kind` 分 found（捡到）/ lost（失主寻物） | 改流程逻辑 |
 | `seed.py` | 造 60 条演示数据 + Pillow 画的插画照片（不联网） | 想重置演示库时跑一次 |
-| `supervise.py` | 看门狗：开机常驻、同步 DNS、服务挂了自动重启 | 改常驻行为 |
-| `sync_dns.py` | 把 DuckDNS 记录指向本机今天的局域网 IP | 改域名 |
-| `run.cmd` / `foundit-start.vbs` / `stop-foundit.cmd` / `sync-dns.cmd` / `allow-lan.cmd` | 启动、停止、同步 DNS、开防火墙的快捷方式 | 偶尔 |
+| `supervise.py` | 可选的本机长期运行脚本：同步 DNS 并看护服务进程；课程演示直接用 `app.py` 即可 | 改长期运行行为 |
+| `sync_dns.py` | 可选：把 DuckDNS 记录指向本机当前的局域网 IP | 改域名 |
+| `run.cmd` / `foundit-start.vbs` / `stop-foundit.cmd` / `sync-dns.cmd` / `allow-lan.cmd` | 可选的 Windows 启动、停止、DNS 与防火墙辅助脚本 | 偶尔 |
 
 ### `routes/`（按 URL 分的 4 个蓝图）
 
@@ -196,7 +196,7 @@ lost  ────────────────────────�
 | 想改 | 动这里 |
 |---|---|
 | 柜台名字 / 开放时间 / 地图坐标 | `config.py` 的 `DESKS`（坐标用 `/tools/trace` 量） |
-| 柜台自己的口令 | `config.py` 的 `DESKS[*]["key"]` |
+| 柜台口令 | `config.py` 的 `DESKS[*]["key"]` |
 | 分类 | `config.py` 的 `CATEGORIES`（键要跟 `post.js` 对得上，模板会自动遍历） |
 | 哪些分类不公开照片 | `config.py` 的 `SENSITIVE` |
 | 上传大小 / 图片尺寸 / 归档天数 | `config.py` |
@@ -208,7 +208,7 @@ lost  ────────────────────────�
 | pin 长什么样 | `static/js/map.js` 的 `renderPins()` |
 | 加一个页面 | `routes/pages.py` 加路由 + `templates/` 加模板 |
 | 加一个接口 | `routes/api.py`；业务写在 `models/items.py` |
-| 常驻/自启行为 | `supervise.py`、`foundit-start.vbs` |
+| 可选的常驻/自启行为 | `supervise.py`、`foundit-start.vbs` |
 
 ---
 
@@ -230,7 +230,7 @@ lost  ────────────────────────�
 
 ---
 
-## 8. 之前的问题：哪些修了，哪些还留着
+## 8. 实现记录与已知限制
 
 **这次修掉的（`fe31179` 这个提交）：**
 
@@ -255,14 +255,14 @@ lost  ────────────────────────�
 ## 9. 跑测试、调试
 
 ```bat
-cd "C:\Users\34389\Desktop\26 Fall Python\foundit"
+cd foundit
 .venv\Scripts\python.exe -m pytest -q          :: 现在 71 passed
 .venv\Scripts\python.exe app.py --lan          :: 前台跑，看日志
 ```
 
 - 测试用临时数据库（`tests/conftest.py` 建在临时目录），不会碰 `foundit.db`。
 - 加一个测试：在 `tests/test_*.py` 里拿 `client` fixture 发请求，断言状态码和数据。
-- 线上日志：`logs/foundit.log`（服务输出，`app.py` / `sync_dns.py`）和 `logs/supervise.log`（`supervise.py` 自己的记录）。出问题先看 `supervise.log`，它记了启动、地址变化和重启原因。两份不能合并——子进程继承的 stdout 句柄会覆盖之后追加的行。
+- 使用可选的本机长期运行脚本时，日志在 `logs/foundit.log`（服务输出）和 `logs/supervise.log`（看门狗记录）。排障时先看 `supervise.log`，它记录启动、地址变化和重启原因。两份不能合并——子进程继承的 stdout 句柄会覆盖之后追加的行。
 - 想重置演示数据：删掉 `foundit.db`、`uploads/`、`private_uploads/`，再跑 `python seed.py`。
 
 ---
